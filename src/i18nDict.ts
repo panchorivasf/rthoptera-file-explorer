@@ -334,7 +334,7 @@ const it: D = {
   "weather": "meteo",
   "own metadata (GUANO)": "metadati propri (GUANO)",
   "Recorded": "Registrato",
-  "no Field record: from the WAV's own metadata (GUANO)": "nessun record di Field: dai metadati del WAV stesso (GUANO)",
+  "no Field record: from the WAV's own metadata (GUANO)": "nessuna registrazione di Field: dai metadati del WAV stesso (GUANO)",
 };
 
 const pt: D = {

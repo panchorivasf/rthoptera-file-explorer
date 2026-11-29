@@ -5,6 +5,7 @@
 <ul>
 <li>Abre una carpeta de registros de Rthoptera Field —carpetas de registros o los archivos <code>.zip</code> que comparte Field— y una o más carpetas de audio de la grabadora.</li>
 <li><b>Empareja</b> cada registro con su archivo WAV: por el nombre de archivo de la grabadora que Field guardó para la toma, o por la hora.</li>
+<li>Lee los archivos de <b>detectores de murciélagos</b> como el Echo Meter de Wildlife Acoustics, que llevan sus propios metadatos (GUANO): cada uno se convierte en un registro propio, con su hora, posición y grabadora (sección 5.5).</li>
 <li>Muestra los registros en un <b>mapa</b> y cada grabación como <b>espectrograma</b> con su forma de onda, para escucharla y revisarla.</li>
 <li>Señala lo que requiere atención: una grabadora con la <b>zona horaria</b> equivocada, un reloj desfasado, audio que falta, archivos sin registro.</li>
 <li><b>Completa</b> lo que Field no pudo buscar sin señal — el nombre del lugar, la elevación y el tiempo en la fecha y hora del propio registro — a partir de las coordenadas de cada registro (sección 5.4).</li>
@@ -83,12 +84,23 @@
 <li>Los registros sin coordenadas no se pueden completar; el diálogo dice cuántos son. El tiempo necesita la hora del registro y no se busca para un momento que aún no ha pasado.</li>
 </ul>
 
+<h2 id="s5-5">5.5 Archivos de detectores de murciélagos (Echo Meter, GUANO)</h2>
+<p>Los detectores de murciélagos como el <b>Echo Meter Touch</b> de Wildlife Acoustics escriben sus metadatos dentro de cada archivo WAV, en un bloque llamado <b>GUANO</b>: la fecha y la hora con el desfase UTC, la posición GPS y la elevación, la marca, el modelo y el número de serie, y la identificación de la especie. Añade su carpeta con <b>Añadir audio de la grabadora</b>, como para cualquier grabadora.</p>
+<ul>
+<li>Un archivo que ningún registro de Field reclama se convierte en <b>un registro propio</b>, hecho con sus metadatos GUANO. La lista lo marca como “metadatos propios (GUANO)”. Desde ahí se trata como cualquier otro registro: aparece en el mapa, <b>Completar datos faltantes…</b> añade el país, la localidad y el tiempo, y se exporta con los demás.</li>
+<li>Si también usaste Rthoptera Field durante la sesión (por ejemplo en modo Ruta, o para escribir notas), sus registros se <b>emparejan por hora</b> con los archivos del detector, usando la hora GUANO.</li>
+<li>No se inventa nada: lo que GUANO no trae queda vacío. La primera grabación de una sesión puede no tener posición, si el teléfono aún no tenía señal GPS.</li>
+<li>Una identificación de especie escrita a mano en el detector va a la especie; una identificación automática va a las notas. El valor “No ID” se ignora. El texto GUANO completo se conserva en el JSON exportado (<code>field_record.guano</code>).</li>
+<li>El archivo <code>.kml</code> que exporta Echo Meter no es necesario: todo lo que contiene ya está en los archivos WAV.</li>
+</ul>
+
 <h1 id="c6">6. Cómo se emparejan registros y archivos de audio</h1>
 <h2 id="s6-1">6.1 Orden de emparejamiento</h2>
 <ol>
 <li><b>Grabación del teléfono</b>: un registro hecho con el micrófono del teléfono conserva el WAV de su propia carpeta.</li>
 <li><b>Por nombre de archivo</b>: un registro hecho con el módulo External recorder lleva el nombre de archivo de la grabadora (<code>recorder_file</code>). Si varios archivos tienen ese nombre —el contador de la grabadora puede repetirse tras un reinicio— se elige el más cercano en el tiempo.</li>
 <li><b>Por hora</b>: los demás registros (por ejemplo una marca hecha con la grabadora desconectada) se emparejan con la grabación que empezó más cerca de ellos, dentro de 5 minutos, una vez descontado el desfase de zona horaria de la grabadora visto en los emparejamientos por nombre.</li>
+<li><b>Metadatos propios</b>: un WAV que ningún registro reclama y que lleva metadatos GUANO (detectores de murciélagos, sección 5.5) se convierte en un registro propio. Los demás WAV sin registro se listan bajo la lista de registros.</li>
 </ol>
 <p>Las horas se comparan como horas de reloj: el inicio del registro tal como lo escribió Field (hora local del teléfono, pre-roll incluido) y la hora de grabación escrita por la grabadora en el WAV.</p>
 <h2 id="s6-2">6.2 Estados y mensajes</h2>
@@ -148,6 +160,7 @@
 <li>El resultado lista cada registro exportado y los que no se pudieron exportar.</li>
 </ul>
 <p>El JSON es el registro tal como lo escribió Rthoptera Field, con estos cambios: <code>sound_file</code> nombra el WAV exportado, <code>recorder_file</code> conserva el nombre original de la grabadora, la imagen del mapa y la nota de voz reciben sus nuevos nombres, y un bloque <code>ingest</code> deja constancia del proceso (apéndice).</p>
+<p>A partir de la cabecera del WAV, cada JSON exportado recibe también el formato del archivo de sonido: <code>sound_bit_depth</code> (16, 24, 32…), <code>sound_sample_format</code> (<code>pcm</code>, o <code>float</code> para archivos de 32 bits en coma flotante como los de la ZOOM F3) y <code>sound_channels</code>. Rthoptera Desk los muestra en las columnas Profundidad de bits, Formato de muestra y Canales.</p>
 
 <h1 id="c11">11. Solución de problemas</h1>
 <table class="plain">
@@ -166,7 +179,7 @@
 <tr><td><code>exported_utc</code></td><td>cuándo se hizo la exportación (UTC)</td></tr>
 <tr><td><code>record_name_before</code></td><td>el nombre del registro en Rthoptera Field</td></tr>
 <tr><td><code>source_wav</code></td><td>la ruta del WAV original</td></tr>
-<tr><td><code>pairing</code></td><td><code>phone</code>, <code>name</code>, <code>time</code> o <code>none</code></td></tr>
+<tr><td><code>pairing</code></td><td><code>phone</code>, <code>name</code>, <code>time</code>, <code>own</code> o <code>none</code></td></tr>
 <tr><td><code>wav_minus_record_s</code></td><td>hora en el WAV menos el inicio del registro (s)</td></tr>
 <tr><td><code>recorder_time_zone_off_h</code></td><td>horas enteras de desfase de zona horaria encontradas</td></tr>
 <tr><td><code>wav_time_corrected_h</code></td><td>horas que se desplazó la hora de grabación de la copia (0 si no)</td></tr>
