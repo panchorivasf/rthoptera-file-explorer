@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -115,5 +115,75 @@ assert.equal(iphone.files[0].shiftSecs, null, 'a phone WAV is never shifted');
 const none = planExport(pairs, names, { includeWithoutAudio: true, fixTimeZone: false }, 'x');
 assert.equal(none.length, 4);
 assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').files[0].shiftSecs, null, 'no fix when switched off');
+
+// --- complete missing data (offline: the network is a fake)
+{
+  const { gapsOf, placeFromNominatim, weatherAt, completeRecords } = req('./complete.js');
+  const bare = (name, lat, lon, extra = {}) =>
+    parseRecord({
+      jsonPath: 'D:/in/' + name + '/' + name + '.json', dir: 'D:/in/' + name, siblings: [],
+      text: JSON.stringify({
+        format: 'rthoptera-recording-metadata',
+        recording_session: { country: '', locality: '', date: '2026-11-20', time: '14:30', temp_c: 18, latitude: lat, longitude: lon, elevation_m: null },
+        specimen: {},
+        field_record: { mode: 'metadata_only', mark_utc: '2026-11-20T17:30:05Z', mark_local: '2026-11-20T14:30:05-03:00', timezone_offset_min: -180, ...extra },
+      }),
+    });
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  const r1 = bare('A', -38.0123, -73.2201);
+  assert.deepEqual(gapsOf(r1, now), { elevation: true, place: true, weather: true });
+  assert.equal(gapsOf(bare('B', null, null), now), null, 'no coordinates: nothing can be looked up');
+  assert.equal(gapsOf(r1, Date.parse('2026-11-19T00:00:00Z')).weather, false, 'no weather for a moment still to come');
+  const typedWx = bare('C', -38.0123, -73.2201, { weather: 'Rain' });
+  assert.equal(gapsOf(typedWx, now).weather, false, 'weather typed in the field: not looked up');
+
+  assert.deepEqual(placeFromNominatim({ address: { town: 'Contulmo', state: 'Biobío Region', country: 'Chile', country_code: 'cl' } }), { country: 'Chile', countryIso3: 'CHL', locality: 'Contulmo, Biobío Region' });
+  assert.equal(placeFromNominatim({ address: { city: 'Lafayette', state: 'Indiana', country: 'United States', country_code: 'us' } }).locality, 'Lafayette, Indiana');
+  assert.equal(placeFromNominatim({ error: 'Unable to geocode' }), null);
+
+  const hourly = { hourly: { time: ['2026-11-20T16:00', '2026-11-20T17:00', '2026-11-20T18:00'], cloud_cover: [10, 64, 90], weather_code: [1, 3, 61] } };
+  assert.deepEqual(weatherAt(hourly, Date.parse('2026-11-20T17:30:05Z')), { cloudPct: 90, weather: 'Rain' }, 'nearest hour (17:30:05 -> 18:00)');
+  assert.deepEqual(weatherAt(hourly, Date.parse('2026-11-20T17:20:00Z')), { cloudPct: 64, weather: 'Overcast' });
+  assert.equal(weatherAt({ hourly: { time: [], cloud_cover: [] } }, 0), null);
+
+  // three records at one spot (one Nominatim request), one already with a typed elevation
+  const recs = [bare('D', -38.0123, -73.2201), bare('E', -38.01231, -73.22012), parseRecord({ ...JSON.parse('{}'), jsonPath: 'D:/in/F/F.json', dir: 'D:/in/F', siblings: [], text: JSON.stringify({ format: 'rthoptera-recording-metadata', recording_session: { country: 'Chile', locality: 'Contulmo', latitude: -38.0123, longitude: -73.2201, elevation_m: 512 }, specimen: {}, field_record: { country_iso3: 'CHL', mark_utc: '2026-11-20T17:30:05Z', cloud_cover_pct: 5 } }) })];
+  const calls = [];
+  const fake = async (url) => {
+    calls.push(url);
+    if (url.includes('/v1/elevation')) return { elevation: [140.6, 141.2] };
+    if (url.includes('nominatim')) return { address: { town: 'Contulmo', state: 'Biobío Region', country: 'Chile', country_code: 'cl' } };
+    if (url.includes('historical-forecast')) return { hourly: { time: [], cloud_cover: [] } }; // nothing: the archive is asked next
+    if (url.includes('archive-api')) return hourly;
+    throw new Error('unexpected ' + url);
+  };
+  const out = await completeRecords(recs, { place: true, elevation: true, weather: true }, fake, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
+  assert.equal(calls.filter((u) => u.includes('nominatim')).length, 1, 'one place lookup for records at the same spot');
+  assert.equal(calls.filter((u) => u.includes('/v1/elevation')).length, 1, 'elevations in one request');
+  assert.ok(calls.some((u) => u.includes('start_date=2026-11-20') && u.includes('timezone=GMT')), 'weather of the record\'s own UTC date');
+  const [d, e, f] = recs;
+  assert.deepEqual(out[0].filled.sort(), ['cloud_cover_pct', 'country', 'country_iso3', 'elevation_m', 'locality', 'weather']);
+  assert.equal(d.locality, 'Contulmo, Biobío Region');
+  assert.equal(d.countryIso3, 'CHL');
+  assert.equal(d.elevationM, 141);
+  assert.equal(e.elevationM, 141);
+  assert.equal(d.raw.recording_session.elevation_m, 141, 'written into the record that is exported');
+  assert.equal(d.raw.field_record.elevation_source, 'dem');
+  assert.equal(d.raw.field_record.weather, 'Rain');
+  assert.equal(d.raw.field_record.weather_source, 'open-meteo-history');
+  assert.equal(d.raw.field_record.completed_online.sources.locality, 'OpenStreetMap Nominatim');
+  assert.equal(f.elevationM, 512, 'a value from the field is never replaced');
+  assert.equal(f.locality, 'Contulmo');
+  assert.equal(f.raw.field_record.cloud_cover_pct, 5);
+  assert.equal(f.raw.field_record.weather, undefined, 'record F had a cloud cover, so its weather was not asked');
+  // the names use what was found
+  assert.equal(nameFor(DEFAULT_FORMAT, { record: d, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }), 'CHL_Contulmo-Biobio-Region_20261120_143005');
+  // and the exported JSON carries it
+  const ex = planExport([{ record: d, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([[d.id, 'X']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
+  assert.equal(JSON.parse(ex[0].jsonText).recording_session.locality, 'Contulmo, Biobío Region');
+  // no network: nothing filled, every lookup reported
+  const off = await completeRecords([bare('G', 1, 2)], { place: true, elevation: true, weather: true }, async () => { throw new Error('offline'); }, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
+  assert.deepEqual(off[0], { id: 'D:/in/G/G.json', filled: [], failed: ['elevation', 'place', 'weather'] });
+}
 
 console.log('all explorer logic tests passed');

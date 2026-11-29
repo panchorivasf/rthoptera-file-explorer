@@ -1,6 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, scanFolder, wavExcerpt } from './api';
+import { completeRecords, gapsOf } from './complete';
 import { planExport } from './exportPlan';
 import { LANGS, Lang, applyTranslations, getLang, onLanguageChange, setLanguage, t } from './i18n';
 import { createMap, pinState } from './mapView';
@@ -124,6 +125,7 @@ function repair(fit: boolean) {
   if (state.selected && !state.records.has(state.selected)) state.selected = null;
   renderAll();
   ($('btn-export') as HTMLButtonElement).disabled = !state.pairs.length;
+  ($('btn-complete') as HTMLButtonElement).disabled = !state.pairs.length;
 }
 
 function renderAll() {
@@ -235,12 +237,19 @@ function renderDock() {
   if (other.length) issues += `<div class="banner">${other.map((i) => esc(issueText(i))).join('<br>')}</div>`;
   $('dock-issues').innerHTML = issues;
 
+  const fr = (r.raw && r.raw.field_record) || {};
+  // values filled in by "Complete missing data" are marked as looked up
+  const src = (fr.completed_online && fr.completed_online.sources) || {};
+  const lu = (...keys: string[]) => (keys.some((k) => src[k]) ? ` <span class="muted">(${esc(t('looked up'))})</span>` : '');
   const place = [r.locality, r.country].filter(Boolean).join(', ');
   const coords = r.lat !== null && r.lon !== null ? r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + (r.elevationM !== null ? ' · ' + r.elevationM + ' m' : '') : '';
+  const cloud = typeof fr.cloud_cover_pct === 'number' ? t('{n} % cloud cover', { n: fr.cloud_cover_pct }) : '';
+  const weather = [fr.weather, cloud].filter(Boolean).join(' · ');
   $('dock-facts').innerHTML =
     fact(t('Recorded (phone)'), esc(wallClock(r.startNaiveMs)) + (r.tzOffsetMin !== null ? ` <span class="muted">UTC${signed(r.tzOffsetMin / 60)}</span>` : '')) +
-    fact(t('Place'), esc(place)) +
-    fact(t('Position'), esc(coords)) +
+    fact(t('Place'), place ? esc(place) + lu('country', 'locality', 'country_iso3') : '') +
+    fact(t('Position'), coords ? esc(coords) + lu('elevation_m') : '') +
+    fact(t('Weather'), weather ? esc(weather) + lu('weather', 'cloud_cover_pct') : '') +
     fact(t('Temperature'), r.tempC !== null ? esc(num(r.tempC) + ' °C') : '') +
     fact(t('Species'), esc([r.species, r.specimenId].filter(Boolean).join(' · '))) +
     fact(t('Recorder'), esc([r.recorder, r.microphone].filter(Boolean).join(' · '))) +
@@ -441,6 +450,80 @@ document.querySelectorAll<HTMLInputElement>('input[name=sep]').forEach((el) =>
   el.addEventListener('change', () => setFormat({ ...state.format, separator: el.value as '_' | '-' })),
 );
 
+// ---------------------------------------------------------------- complete missing data
+function completeSummary() {
+  const recs = state.pairs.map((p) => p.record);
+  const gaps = recs.map((r) => gapsOf(r));
+  const noPos = gaps.filter((g) => !g).length;
+  const n = (k: 'place' | 'elevation' | 'weather') => gaps.filter((g) => g && g[k]).length;
+  $('complete-summary').textContent =
+    t('Missing: place in {p}, elevation in {e}, weather in {w} of {n} record(s).', { p: n('place'), e: n('elevation'), w: n('weather'), n: recs.length }) +
+    (noPos ? ' ' + t('{n} record(s) have no coordinates and cannot be completed.', { n: noPos }) : '');
+}
+$('btn-complete').addEventListener('click', () => {
+  completeSummary();
+  $('complete-results').innerHTML = '';
+  ($('complete-dialog') as HTMLDialogElement).showModal();
+});
+async function fetchJson(url: string) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// the field names in the results, in the interface language
+const fieldLabel = (f: string) =>
+  ({
+    elevation_m: t('elevation'),
+    elevation: t('elevation'),
+    country: t('country'),
+    country_iso3: t('country code'),
+    locality: t('locality'),
+    place: t('place'),
+    cloud_cover_pct: t('cloud cover'),
+    weather: t('weather'),
+  })[f] ?? f;
+$('complete-go').addEventListener('click', async () => {
+  const what = {
+    place: ($('opt-c-place') as HTMLInputElement).checked,
+    elevation: ($('opt-c-elev') as HTMLInputElement).checked,
+    weather: ($('opt-c-weather') as HTMLInputElement).checked,
+  };
+  const go = $('complete-go') as HTMLButtonElement;
+  go.disabled = true;
+  const res = $('complete-results');
+  res.innerHTML = `<li>${esc(t('Looking up…'))}</li>`;
+  try {
+    const out = await completeRecords(
+      state.pairs.map((p) => p.record),
+      what,
+      fetchJson,
+      { onProgress: (d, n) => (res.innerHTML = `<li>${esc(t('Looking up… {d} of {n} record(s)', { d, n }))}</li>`) },
+    );
+    // the names may use the country and locality just found
+    state.names = uniqueNames(state.format, state.pairs);
+    const name = (id: string) => state.names.get(id) ?? state.records.get(id)?.name ?? id;
+    const filled = out.filter((o) => o.filled.length);
+    const failed = out.filter((o) => o.failed.length);
+    res.innerHTML =
+      `<li><b>${esc(out.length ? t('{a} of {n} record(s) completed.', { a: filled.length, n: out.length }) : t('Nothing is missing that can be looked up.'))}</b></li>` +
+      filled.map((o) => `<li>${esc(name(o.id))}: ${esc(o.filled.map(fieldLabel).join(', '))}</li>`).join('') +
+      failed.map((o) => `<li class="warn">${esc(name(o.id))}: ${esc(t('not found: {what}', { what: o.failed.map(fieldLabel).join(', ') }))}</li>`).join('') +
+      (failed.length && !filled.length ? `<li class="warn">${esc(t('Nothing could be looked up. Is there an internet connection?'))}</li>` : '');
+    status('Completed {a} record(s) from their coordinates.', { a: filled.length });
+    renderAll();
+    completeSummary();
+  } catch (e) {
+    res.innerHTML = `<li class="warn">${esc(String(e))}</li>`;
+  }
+  go.disabled = false;
+});
+
 // ---------------------------------------------------------------- export dialog
 function exportSummary() {
   const withAudio = state.pairs.filter((p) => p.wav).length;
@@ -513,6 +596,7 @@ onLanguageChange(() => {
   renderAll();
   if (($('names-dialog') as HTMLDialogElement).open) renderNames();
   if (($('export-dialog') as HTMLDialogElement).open) exportSummary();
+  if (($('complete-dialog') as HTMLDialogElement).open) completeSummary();
 });
 
 // repaint the spectrogram and the map when the window (or the bar) changes size
@@ -533,7 +617,7 @@ else if (!isTauri()) status('Preview in a browser: folders can only be opened in
 else status('Open a folder of Rthoptera Field records (record folders or their shared .zip files).');
 
 // ?demo: the sample session loaded by itself (screenshots, trying the interface in a browser);
-// &dialog=names|export opens that dialog
+// &dialog=names|export|complete opens that dialog
 async function startDemo() {
   await addFolder('field');
   await addFolder('audio');
@@ -542,5 +626,6 @@ async function startDemo() {
   const d = new URLSearchParams(location.search).get('dialog');
   if (d === 'names') $('btn-names').click();
   if (d === 'export') $('btn-export').click();
+  if (d === 'complete') $('btn-complete').click();
   (window as unknown as { __ready: boolean }).__ready = true;
 }

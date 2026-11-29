@@ -26,6 +26,10 @@ them on a map and as spectrograms, and exports them — named the way you choose
   with the recorder's track names), zoom, playback speed.
 - **Checks**: a recorder set to the wrong **time zone** (the WAV and the record differ by whole
   hours), drifting clocks, missing audio, WAVs with no record.
+- **Completes missing data**: records saved without signal get the place name (country, 3-letter
+  code, locality), the elevation and the weather at their own date and hour, looked up from their
+  coordinates (OpenStreetMap, Open-Meteo; needs internet). Only empty fields are filled, each value's
+  source is noted in the exported JSON (`field_record.completed_online`), and the names follow.
 - **Exports** one folder per record — `name.json`, `name.wav`, `name.jpg`, `name_note.m4a` —
   with one name built from labels you choose (country code, locality, date, time, temperature,
   species, specimen ID, take number, recorder file name, own text). When the recorder's time
@@ -87,6 +91,7 @@ python docs/manual/build.py            # the four PDF manuals (needs Chrome and 
 | `src/records.ts` | Rthoptera Field record JSON → record |
 | `src/pairing.ts` | pairing and time-zone / clock checks |
 | `src/naming.ts` | export names from the chosen labels |
+| `src/complete.ts` | "Complete missing data": place, elevation and weather looked up from the coordinates |
 | `src/exportPlan.ts` | what each exported folder contains; JSON changes (`sound_file`, `ingest`) |
 | `src/i18n.ts`, `src/i18nDict.ts` | languages, as in Rthoptera Desk (English text is the key) |
 | `src/main.ts`, `index.html`, `src/styles.css` | the interface |

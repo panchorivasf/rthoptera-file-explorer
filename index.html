@@ -17,6 +17,7 @@
           <button type="button" id="btn-field" class="btn primary" data-i18n>Open Field folder</button>
           <button type="button" id="btn-audio" class="btn" data-i18n>Add recorder audio</button>
           <button type="button" id="btn-names" class="btn" data-i18n>Names…</button>
+          <button type="button" id="btn-complete" class="btn" disabled title="Look up the place, elevation and weather that Rthoptera Field could not get without signal" data-i18n data-i18n-title>Complete missing data…</button>
           <button type="button" id="btn-export" class="btn accent" disabled data-i18n>Export for Rthoptera Desk…</button>
           <button type="button" id="btn-clear" class="btn ghost" title="Start over" data-i18n data-i18n-title>Clear</button>
           <label class="lang" title="Language" data-i18n-title>🌐 <select id="sel-lang" aria-label="Language" data-i18n-aria></select></label>
@@ -118,6 +119,22 @@
           <div class="dialog-actions">
             <button type="button" id="names-reset" class="btn ghost" data-i18n>Default</button>
             <button type="submit" class="btn primary" data-i18n>Done</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="complete-dialog" class="dialog">
+        <form method="dialog" class="dialog-form">
+          <h2 data-i18n>Complete missing data</h2>
+          <p class="hint" data-i18n>Records saved without signal can lack the place name, the elevation or the weather. They are looked up here from each record's coordinates (needs internet). Only empty fields are filled, and the original records are not changed: the values go into the exported copies.</p>
+          <p class="hint" id="complete-summary"></p>
+          <label class="check" data-i18n><input type="checkbox" id="opt-c-place" checked /> Country and locality (OpenStreetMap)</label>
+          <label class="check" data-i18n><input type="checkbox" id="opt-c-elev" checked /> Elevation (Open-Meteo terrain model)</label>
+          <label class="check" data-i18n><input type="checkbox" id="opt-c-weather" checked /> Cloud cover and weather at the record's date and hour (Open-Meteo history)</label>
+          <ul class="results" id="complete-results"></ul>
+          <div class="dialog-actions">
+            <button type="submit" value="close" class="btn ghost" data-i18n>Close</button>
+            <button type="button" id="complete-go" class="btn accent" data-i18n>Look up</button>
           </div>
         </form>
       </dialog>
