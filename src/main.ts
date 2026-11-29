@@ -8,6 +8,7 @@ import { createMap, pinState } from './mapView';
 import { DEFAULT_FORMAT, NameFormat, NameToken, TOKEN_LABEL, loadFormat, nameFor, saveFormat, uniqueNames } from './naming';
 import { DEFAULT_OPTIONS, Issue, pairAll, wavNaiveMs } from './pairing';
 import { recordFromGuano } from './guano';
+import { applyTaxonomy, completeTaxonomy, gbifUrl, needsTaxonomy, parseMatch, setSpecies, type TaxonMatch } from './taxonomy';
 import { parseRecord } from './records';
 import { createSpectrogram, decodeAudioBase64, mimeForExt } from './spectrogram';
 import type { FieldRecord, Pair, WavInfo } from './types';
@@ -251,6 +252,7 @@ function renderDock() {
   const other = p.issues.filter((i) => i.code !== 'time-zone');
   if (other.length) issues += `<div class="banner">${other.map((i) => esc(issueText(i))).join('<br>')}</div>`;
   $('dock-issues').innerHTML = issues;
+  renderSpecies(r);
 
   const fr = (r.raw && r.raw.field_record) || {};
   // values filled in by "Complete missing data" are marked as looked up
@@ -266,7 +268,7 @@ function renderDock() {
     fact(t('Position'), coords ? esc(coords) + lu('elevation_m') : '') +
     fact(t('Weather'), weather ? esc(weather) + lu('weather', 'cloud_cover_pct') : '') +
     fact(t('Temperature'), r.tempC !== null ? esc(num(r.tempC) + ' °C') : '') +
-    fact(t('Species'), esc([r.species, r.specimenId].filter(Boolean).join(' · '))) +
+    fact(t('Specimen'), esc(r.specimenId)) +
     fact(t('Recorder'), esc([r.recorder, r.microphone].filter(Boolean).join(' · '))) +
     fact(t('Recorder file'), esc(r.recorderFile ?? '')) +
     (w
@@ -289,6 +291,83 @@ function renderDock() {
   if (dockShown !== r.id) void renderExtras(r, w);
   else renderExtrasText();
   dockShown = r.id;
+}
+
+// ---------------------------------------------------------------- species and taxonomy (GBIF)
+// The species is typed here (it goes into the exported copy; the original record is not
+// changed). "Check with GBIF" fills the order and family, and offers a corrected spelling or
+// the accepted name of a synonym, which is taken only when chosen.
+let speciesNote: { id: string; html: string } | null = null; // the last GBIF answer, per record
+let speciesMatch: { id: string; m: TaxonMatch } | null = null;
+
+function taxonLine(r: FieldRecord): string {
+  const sp = (r.raw && r.raw.specimen) || {};
+  if (!r.order && !r.family) return '';
+  return `<p class="taxon">${esc(t('Order'))} <b>${esc(r.order || '—')}</b> · ${esc(t('Family'))} <b>${esc(r.family || '—')}</b>${sp.gbif_key ? ` <span class="muted">(GBIF ${esc(sp.gbif_key)})</span>` : ''}</p>`;
+}
+
+function renderSpecies(r: FieldRecord) {
+  const box = $('dock-species');
+  const note = speciesNote && speciesNote.id === r.id ? speciesNote.html : '';
+  box.innerHTML = `<p class="label">${esc(t('Species'))}</p>
+    <div class="row"><input id="sp-input" type="text" spellcheck="false" placeholder="${esc(t('Genus species'))}" value="${esc(r.species)}" />
+    <button type="button" class="btn small" id="sp-gbif">${esc(t('Check with GBIF'))}</button></div>
+    ${taxonLine(r)}${note}`;
+  const input = $('sp-input') as HTMLInputElement;
+  input.addEventListener('change', () => speciesChanged(r, input.value));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.blur();
+  });
+  $('sp-gbif').addEventListener('click', () => void checkSpecies(r));
+  box.querySelector('[data-use]')?.addEventListener('click', (e) => {
+    const name = (e.currentTarget as HTMLElement).dataset.use!;
+    const m = speciesMatch && speciesMatch.id === r.id ? speciesMatch.m : null;
+    speciesChanged(r, name);
+    if (m) applyTaxonomy(r, m, new Date().toISOString());
+    speciesNote = { id: r.id, html: `<p class="taxon">${esc(t('Species set to {name}.', { name }))}</p>` };
+    renderDock();
+  });
+}
+
+function speciesChanged(r: FieldRecord, name: string) {
+  if (!setSpecies(r, name)) return;
+  speciesNote = null;
+  // names that use the species follow
+  state.names = uniqueNames(state.format, state.pairs);
+  renderList();
+  renderDock();
+}
+
+async function checkSpecies(r: FieldRecord) {
+  speciesChanged(r, ($('sp-input') as HTMLInputElement).value);
+  if (!r.species) {
+    speciesNote = { id: r.id, html: `<p class="taxon warn">${esc(t('Type a species first.'))}</p>` };
+    renderDock();
+    return;
+  }
+  const btn = $('sp-gbif') as HTMLButtonElement;
+  btn.disabled = true;
+  btn.textContent = t('Checking…');
+  let html: string;
+  try {
+    const m = parseMatch(await fetchJson(gbifUrl(r.species)), r.species);
+    if (!m) {
+      html = `<p class="taxon warn">${esc(t('GBIF does not know “{name}”. Check the spelling.', { name: r.species }))}</p>`;
+    } else {
+      applyTaxonomy(r, m, new Date().toISOString());
+      speciesMatch = { id: r.id, m };
+      const how = { EXACT: t('exact match'), FUZZY: t('similar name'), HIGHERRANK: t('matched at {rank} level', { rank: t(m.rank.toLowerCase()) }) }[m.matchType];
+      html =
+        `<p class="taxon">✓ <i>${esc(m.scientificName)}</i> · ${esc([m.className, m.order, m.family].filter(Boolean).join(' › '))} <span class="muted">(${esc(how)}${m.status === 'SYNONYM' ? ', ' + esc(t('a synonym')) : ''})</span></p>` +
+        (m.suggestion
+          ? `<p class="taxon">${esc(m.reason === 'synonym' ? t('Accepted name: {name}.', { name: m.suggestion }) : t('Did you mean {name}?', { name: m.suggestion }))} <button type="button" class="btn small" data-use="${esc(m.suggestion)}">${esc(t('Use it'))}</button></p>`
+          : '');
+    }
+  } catch (e) {
+    html = `<p class="taxon warn">${esc(t('Could not reach GBIF: {e}', { e: String(e) }))}</p>`;
+  }
+  speciesNote = { id: r.id, html };
+  if (state.selected === r.id) renderDock();
 }
 
 function fillChannels(w: WavInfo) {
@@ -473,9 +552,11 @@ function completeSummary() {
   const gaps = recs.map((r) => gapsOf(r));
   const noPos = gaps.filter((g) => !g).length;
   const n = (k: 'place' | 'elevation' | 'weather') => gaps.filter((g) => g && g[k]).length;
+  const noTaxon = recs.filter(needsTaxonomy).length;
   $('complete-summary').textContent =
     t('Missing: place in {p}, elevation in {e}, weather in {w} of {n} record(s).', { p: n('place'), e: n('elevation'), w: n('weather'), n: recs.length }) +
-    (noPos ? ' ' + t('{n} record(s) have no coordinates and cannot be completed.', { n: noPos }) : '');
+    (noPos ? ' ' + t('{n} record(s) have no coordinates and cannot be completed.', { n: noPos }) : '') +
+    (noTaxon ? ' ' + t('{n} record(s) have a species without its order and family.', { n: noTaxon }) : '');
 }
 $('btn-complete').addEventListener('click', () => {
   completeSummary();
@@ -504,6 +585,9 @@ const fieldLabel = (f: string) =>
     place: t('place'),
     cloud_cover_pct: t('cloud cover'),
     weather: t('weather'),
+    order: t('order'),
+    family: t('family'),
+    taxonomy: t('taxonomy (GBIF)'),
   })[f] ?? f;
 $('complete-go').addEventListener('click', async () => {
   const what = {
@@ -511,6 +595,7 @@ $('complete-go').addEventListener('click', async () => {
     elevation: ($('opt-c-elev') as HTMLInputElement).checked,
     weather: ($('opt-c-weather') as HTMLInputElement).checked,
   };
+  const taxon = ($('opt-c-taxon') as HTMLInputElement).checked;
   const go = $('complete-go') as HTMLButtonElement;
   go.disabled = true;
   const res = $('complete-results');
@@ -522,6 +607,21 @@ $('complete-go').addEventListener('click', async () => {
       fetchJson,
       { onProgress: (d, n) => (res.innerHTML = `<li>${esc(t('Looking up… {d} of {n} record(s)', { d, n }))}</li>`) },
     );
+    // order and family from the species (GBIF), merged into the same list of results
+    if (taxon) {
+      const tx = await completeTaxonomy(
+        state.pairs.map((p) => p.record),
+        fetchJson,
+        { onProgress: (d, n) => (res.innerHTML = `<li>${esc(t('Looking up the species… {d} of {n} record(s)', { d, n }))}</li>`) },
+      );
+      for (const o of tx) {
+        const prev = out.find((x) => x.id === o.id);
+        if (prev) {
+          prev.filled.push(...o.filled);
+          prev.failed.push(...o.failed);
+        } else out.push(o);
+      }
+    }
     // the names may use the country and locality just found
     state.names = uniqueNames(state.format, state.pairs);
     const name = (id: string) => state.names.get(id) ?? state.records.get(id)?.name ?? id;

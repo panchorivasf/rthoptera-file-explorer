@@ -75,6 +75,12 @@ a { color: var(--accent-hot); }
 
 /* dock */
 .dock { border-left: 1px solid var(--line); background: var(--bg1); overflow-y: auto; min-height: 0; }
+.species-box { margin: 0 0 12px; display: grid; gap: 6px; }
+.species-box .label { margin: 0; color: var(--muted); font-size: 0.78rem; }
+.species-box .row input { flex: 1; min-width: 0; background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: inherit; font-style: italic; }
+.species-box .row input:focus { outline: none; border-color: var(--accent); }
+.species-box .taxon { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.species-box .taxon b { color: var(--ink); font-weight: 600; }
 .dock-empty { padding: 24px; color: var(--muted); }
 .dock-body { padding: 14px 16px 30px; }
 .dock-kicker { margin: 0; color: var(--muted); font-size: 0.78rem; word-break: break-all; }

@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -275,6 +275,63 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(withTemp.raw.field_record.temperature_source, 'note');
   assert.ok(withTemp.notes.startsWith('temp 11.5°C'), 'the note itself is kept');
   assert.equal(r.tempC, null, 'no note, no temperature');
+}
+
+// --- species typed here, and its taxonomy from GBIF (answers as GBIF gave them)
+{
+  const { parseMatch, setSpecies, applyTaxonomy, completeTaxonomy, needsTaxonomy, gbifUrl } = req('./taxonomy.js');
+  const G = {
+    exact: { matchType: 'EXACT', usageKey: 1713034, scientificName: 'Gryllus bimaculatus De Geer, 1773', canonicalName: 'Gryllus bimaculatus', rank: 'SPECIES', status: 'ACCEPTED', species: 'Gryllus bimaculatus', family: 'Gryllidae', order: 'Orthoptera', class: 'Insecta', kingdom: 'Animalia' },
+    fuzzy: { matchType: 'FUZZY', usageKey: 1713034, scientificName: 'Gryllus bimaculatus De Geer, 1773', canonicalName: 'Gryllus bimaculatus', rank: 'SPECIES', status: 'ACCEPTED', species: 'Gryllus bimaculatus', family: 'Gryllidae', order: 'Orthoptera' },
+    genus: { matchType: 'HIGHERRANK', usageKey: 1685898, scientificName: 'Polycleptis Karsch, 1891', canonicalName: 'Polycleptis', rank: 'GENUS', status: 'ACCEPTED', species: null, family: 'Tettigoniidae', order: 'Orthoptera' },
+    synonym: { matchType: 'EXACT', usageKey: 1716828, acceptedUsageKey: 8455875, scientificName: 'Acheta assimilis Fabricius, 1775', canonicalName: 'Acheta assimilis', rank: 'SPECIES', status: 'SYNONYM', species: 'Gryllus assimilis', family: 'Gryllidae', order: 'Orthoptera' },
+    none: { matchType: 'NONE', synonym: false },
+  };
+  assert.equal(gbifUrl(' Polycleptis sp. '), 'https://api.gbif.org/v1/species/match?name=Polycleptis%20sp.');
+  const ex = parseMatch(G.exact, 'Gryllus bimaculatus');
+  assert.deepEqual([ex.order, ex.family, ex.key, ex.suggestion], ['Orthoptera', 'Gryllidae', 1713034, null]);
+  const fz = parseMatch(G.fuzzy, 'Grylus bimaculatus');
+  assert.deepEqual([fz.suggestion, fz.reason], ['Gryllus bimaculatus', 'spelling'], 'a misspelling is offered its fix');
+  assert.equal(parseMatch(G.exact, 'gryllus bimaculatus').suggestion, 'Gryllus bimaculatus', 'and a lower-case genus');
+  const sy = parseMatch(G.synonym, 'Acheta assimilis');
+  assert.deepEqual([sy.suggestion, sy.reason, sy.key], ['Gryllus assimilis', 'synonym', 8455875], 'a synonym: the accepted name and key');
+  const ge = parseMatch(G.genus, 'Polycleptis sp.');
+  assert.deepEqual([ge.family, ge.suggestion], ['Tettigoniidae', null], '"sp." is kept, the genus still gives the family');
+  assert.equal(parseMatch(G.exact, 'Gryllus cf. bimaculatus').suggestion, null, '"cf." is kept');
+  assert.equal(parseMatch(G.none, 'xyzzy'), null);
+
+  const r = parseRecord(rec('CHL_X_20260101_2000', '2026-01-01T20:00:00'));
+  r.species = ''; r.raw.specimen.species = '';
+  assert.equal(needsTaxonomy(r), false, 'no species, nothing to look up');
+  assert.equal(setSpecies(r, '  Gryllus   bimaculatus '), true);
+  assert.equal(r.raw.specimen.species, 'Gryllus bimaculatus', 'spaces tidied, written into the exported record');
+  assert.equal(needsTaxonomy(r), true);
+  assert.deepEqual(applyTaxonomy(r, ex, 'now'), ['order', 'family']);
+  assert.deepEqual([r.raw.specimen.order, r.raw.specimen.family, r.raw.specimen.gbif_key, r.raw.specimen.gbif_match], ['Orthoptera', 'Gryllidae', 1713034, 'EXACT']);
+  assert.match(r.raw.field_record.completed_online.sources.family, /GBIF/);
+  assert.equal(needsTaxonomy(r), false);
+  assert.equal(setSpecies(r, 'Gryllus bimaculatus'), false, 'the same name changes nothing');
+  setSpecies(r, 'Polycleptis sp.');
+  assert.deepEqual([r.order, r.raw.specimen.family, r.raw.specimen.gbif_key], ['', undefined, undefined], 'a new species drops the old taxonomy');
+  applyTaxonomy(r, sy, 'now');
+  assert.equal(r.raw.specimen.gbif_match, 'EXACT SYNONYM');
+
+  // the Complete dialog: one request per distinct name; failures reported
+  const recs = ['Gryllus bimaculatus', 'gryllus bimaculatus', 'xyzzy', 'Offline name'].map((n, i) => {
+    const x = parseRecord(rec('R' + i, '2026-01-01T2' + i + ':00:00'));
+    x.id = 'R' + i; setSpecies(x, n); delete x.raw.specimen.order; x.order = ''; x.family = '';
+    return x;
+  });
+  const asked = [];
+  const fake = async (url) => { asked.push(url); if (url.includes('Offline')) throw new Error('offline'); return url.includes('xyzzy') ? G.none : G.exact; };
+  const out = await completeTaxonomy(recs, fake, { nowIso: 'now' });
+  assert.equal(asked.length, 3, 'the same name (any case) is asked once');
+  assert.deepEqual(out.map((o) => [o.id, o.filled.join(','), o.failed.join(',')]), [['R0', 'order,family', ''], ['R1', 'order,family', ''], ['R2', '', 'taxonomy'], ['R3', '', 'taxonomy']]);
+  assert.equal(recs[1].species, 'gryllus bimaculatus', 'the bulk lookup never changes the species');
+  // exported: the specimen block carries the taxonomy
+  const exp = planExport([{ record: recs[0], wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([['R0', 'X']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
+  const sj = JSON.parse(exp[0].jsonText).specimen;
+  assert.deepEqual([sj.species, sj.order, sj.family, sj.gbif_key], ['Gryllus bimaculatus', 'Orthoptera', 'Gryllidae', 1713034]);
 }
 
 console.log('all explorer logic tests passed');

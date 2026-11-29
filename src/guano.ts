@@ -173,6 +173,8 @@ export function recordFromGuano(w: WavInfo): FieldRecord | null {
     tempC,
     species: manual,
     specimenId: '',
+    order: '',
+    family: '',
     recorder,
     microphone: '',
     notes: raw.field_record.notes,

@@ -61,6 +61,8 @@ export type FieldRecord = {
   tempC: number | null; // air temperature at the site (typed, or from a Bluetooth sensor)
   species: string;
   specimenId: string;
+  order: string; // taxonomy (specimen.order / .family), from GBIF (taxonomy.ts)
+  family: string;
   recorder: string;
   microphone: string;
   notes: string;

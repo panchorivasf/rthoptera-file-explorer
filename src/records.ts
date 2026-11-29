@@ -57,6 +57,8 @@ export function parseRecord(f: RecordFile): FieldRecord | null {
     elevationM: num(rs.elevation_m),
     tempC: num(rs.temp_c),
     species: str(sp.species),
+    order: str(sp.order),
+    family: str(sp.family),
     specimenId: str(sp.specimen_id),
     recorder: str(rs.recorder),
     microphone: str(rs.microphone),
