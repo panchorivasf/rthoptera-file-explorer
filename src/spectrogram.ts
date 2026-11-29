@@ -46,7 +46,12 @@ export const DEFAULT_VIEW_DUR_SEC = 5;
 const MAX_PAINT_FRAMES = 900;
 
 const PLAYHEAD = "rgba(88,166,255,0.9)";
-const WAVE_STROKE = "rgba(56,139,253,0.65)";
+// waveform: the peak envelope, its edge, the RMS core inside, and the guides
+const WAVE_PEAK = "rgba(56,139,253,0.42)";
+const WAVE_EDGE = "rgba(121,176,255,0.75)";
+const WAVE_RMS = "rgba(140,196,255,0.85)";
+const WAVE_CENTRE = "rgba(139,148,158,0.35)";
+const WAVE_GUIDE = "rgba(139,148,158,0.12)";
 const WAVE_BG = "#0a0e14";
 const VIEW_WINDOW = "rgba(196,163,90,0.35)";
 const VIEW_WINDOW_EDGE = "rgba(224,192,119,0.85)";
@@ -439,14 +444,15 @@ export function createSpectrogram(
   }
 
   /**
-   * Mirrors Rthoptera `renderMinimap()` envelope: per-pixel min/max of
-   * samples, stroked with blue. Full-file overview (dock shows whole clip).
+   * The waveform overview, drawn as audio editors draw it: per pixel column the min/max of the
+   * samples (the peak envelope, one filled shape, so no strokes pile up) and, inside it, the RMS
+   * (where the energy is). Scaled to the true peak of the loaded audio, with a small margin.
    */
   function buildWaveRaster() {
     if (!buffer || !waveCanvas || !waveCtx) return;
     const sized = sizeWave();
     if (!sized) return;
-    const { w, h } = sized;
+    const { w, h, dpr } = sized;
     const off = document.createElement("canvas");
     off.width = w;
     off.height = h;
@@ -454,38 +460,61 @@ export function createSpectrogram(
     ctx.fillStyle = WAVE_BG;
     ctx.fillRect(0, 0, w, h);
 
+    // one pass: min, max and RMS of every column, and the true peak
     const ch = buffer.getChannelData(0);
     const n = ch.length;
-    let peak = 1e-6;
-    for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 4000))) {
-      const a = Math.abs(ch[i]);
-      if (a > peak) peak = a;
-    }
-    const spp = n / w;
-    const mid = h / 2;
-    ctx.beginPath();
+    const mins = new Float32Array(w);
+    const maxs = new Float32Array(w);
+    const rms = new Float32Array(w);
+    let peak = 1e-9;
     for (let x = 0; x < w; x++) {
-      const s = Math.floor(x * spp);
-      const e = Math.min(n, s + Math.max(1, Math.ceil(spp)));
-      let mn = 0;
-      let mx = 0;
+      const s = Math.floor((x * n) / w);
+      const e = Math.max(s + 1, Math.min(n, Math.floor(((x + 1) * n) / w)));
+      let mn = Infinity;
+      let mx = -Infinity;
+      let sq = 0;
       for (let i = s; i < e; i++) {
         const v = ch[i];
-        if (v > mx) mx = v;
         if (v < mn) mn = v;
+        if (v > mx) mx = v;
+        sq += v * v;
       }
-      ctx.moveTo(x + 0.5, mid * (1 - mx / peak));
-      ctx.lineTo(x + 0.5, mid * (1 - mn / peak));
+      if (mn === Infinity) mn = mx = 0;
+      mins[x] = mn;
+      maxs[x] = mx;
+      rms[x] = Math.sqrt(sq / (e - s));
+      peak = Math.max(peak, -mn, mx);
     }
-    ctx.strokeStyle = WAVE_STROKE;
-    ctx.lineWidth = Math.max(1, w / 640);
-    ctx.stroke();
 
-    ctx.strokeStyle = "rgba(139,148,158,0.25)";
-    ctx.beginPath();
-    ctx.moveTo(0, mid);
-    ctx.lineTo(w, mid);
+    const mid = Math.round(h / 2) + 0.5;
+    const amp = h / 2 - Math.max(2, Math.round(h * 0.06)); // headroom above and below
+    const y = (v: number) => mid - (v / peak) * amp;
+    const line = Math.max(1, Math.round(dpr));
+
+    // guides: the centre line and ±50 % of the peak
+    ctx.fillStyle = WAVE_GUIDE;
+    for (const g of [-0.5, 0.5]) ctx.fillRect(0, Math.round(y(g * peak)), w, line);
+    ctx.fillStyle = WAVE_CENTRE;
+    ctx.fillRect(0, Math.floor(mid), w, line);
+
+    // a shape between two traces: `top` left to right, then `bottom` back
+    const band = (top: (x: number) => number, bottom: (x: number) => number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, top(0));
+      for (let x = 1; x < w; x++) ctx.lineTo(x + 0.5, top(x));
+      for (let x = w - 1; x >= 0; x--) ctx.lineTo(x + 0.5, bottom(x));
+      ctx.closePath();
+    };
+    band((x) => y(maxs[x]), (x) => y(mins[x]));
+    ctx.fillStyle = WAVE_PEAK;
+    ctx.fill();
+    ctx.lineWidth = line;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = WAVE_EDGE;
     ctx.stroke();
+    band((x) => Math.max(y(Math.min(rms[x], maxs[x])), y(maxs[x])), (x) => Math.min(y(-Math.min(rms[x], -mins[x])), y(mins[x])));
+    ctx.fillStyle = WAVE_RMS;
+    ctx.fill();
 
     waveRaster = off;
   }

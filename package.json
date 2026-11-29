@@ -15,7 +15,8 @@
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-opener": "^2",
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3"
+    "leaflet.markercluster": "^1.5.3",
+    "onnxruntime-web": "1.22.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

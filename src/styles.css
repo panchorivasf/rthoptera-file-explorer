@@ -108,7 +108,7 @@ a { color: var(--accent-hot); }
    displayed size (× screen scaling) would otherwise grow the layout on every repaint */
 .spec-box, .wave-box, .axis-box { position: relative; min-height: 0; }
 .spec-box { flex: 1 1 0; }
-.wave-box { flex: 0 0 34px; }
+.wave-box { flex: 0 0 56px; }
 .axis-box { flex: 0 0 20px; }
 .spec-box canvas, .wave-box canvas, .axis-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #spectrogram { background: #000; border-radius: 6px 6px 0 0; }
