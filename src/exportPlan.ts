@@ -8,7 +8,7 @@ import { issueEnglish } from './pairing';
 import type { ByteSpan, Pair } from './types';
 
 export const TOOL = 'Rthoptera File Explorer';
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 // range: only those bytes of src (an Echo Meter voice note inside the WAV)
 export type ExportFile = { src: string; dstName: string; shiftSecs: number | null; range?: ByteSpan };

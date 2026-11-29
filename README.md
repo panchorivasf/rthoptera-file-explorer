@@ -30,10 +30,17 @@ them on a map and as spectrograms, and exports them — named the way you choose
   code, locality), the elevation and the weather at their own date and hour, looked up from their
   coordinates (OpenStreetMap, Open-Meteo; needs internet). Only empty fields are filled, each value's
   source is noted in the exported JSON (`field_record.completed_online`), and the names follow.
+- **Bat detectors** (Wildlife Acoustics Echo Meter): their WAVs carry their own metadata
+  (GUANO) — time with UTC offset, position, elevation, recorder, species. A file with no Field
+  record becomes a record of its own, ready to complete and export; Field records made during
+  the session (Route mode, notes) pair with the files by time. Voice notes, which Echo Meter keeps
+  inside the WAV, are played and exported as `name_note.wav`; a temperature typed into the note
+  (`temp 11.5°C`, `t52F`) becomes the record's temperature.
 - **Exports** one folder per record — `name.json`, `name.wav`, `name.jpg`, `name_note.m4a` —
   with one name built from labels you choose (country code, locality, date, time, temperature,
   species, specimen ID, take number, recorder file name, own text). When the recorder's time
-  zone was off, the copies' recording time (`bext` / `iXML`) is corrected.
+  zone was off, the copies' recording time (`bext` / `iXML`) is corrected. Each JSON also gets
+  the sound file's format from its header: bit depth, `pcm` or `float`, channels.
 - **Originals are never modified**: everything is written to copies; existing export folders are
   skipped, never overwritten.
 - **Languages**: English, Spanish, Italian and Portuguese (🌐 at the top right). Files written
@@ -47,10 +54,10 @@ Installers for **Windows**, **macOS** (Apple Silicon and Intel) and **Linux** ar
 ## Manual
 
 The user manual, in four languages:
-[English](docs/Rthoptera_File_Explorer_User_Manual_v0.2.0.pdf) ·
-[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.2.0.pdf) ·
-[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.2.0.pdf) ·
-[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.2.0.pdf).
+[English](docs/Rthoptera_File_Explorer_User_Manual_v0.3.0.pdf) ·
+[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.3.0.pdf) ·
+[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.3.0.pdf) ·
+[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.3.0.pdf).
 The recommended field-to-Desk workflow is summarised in [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## Build from source
