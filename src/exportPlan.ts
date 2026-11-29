@@ -8,7 +8,7 @@ import { issueEnglish } from './pairing';
 import type { Pair } from './types';
 
 export const TOOL = 'Rthoptera File Explorer';
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export type ExportFile = { src: string; dstName: string; shiftSecs: number | null };
 export type ExportItem = { name: string; jsonText: string; files: ExportFile[] };

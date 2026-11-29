@@ -7,6 +7,7 @@
 <li><b>Pareia</b> cada registro com seu arquivo WAV: pelo nome do arquivo do gravador que o Field salvou para a tomada, ou pela hora.</li>
 <li>Mostra os registros em um <b>mapa</b> e cada gravação como <b>espectrograma</b> com sua forma de onda, para ouvi-la e verificá-la.</li>
 <li>Sinaliza o que precisa de atenção: um gravador com o <b>fuso horário</b> errado, um relógio defasado, áudio faltando, arquivos sem registro.</li>
+<li><b>Completa</b> o que o Field não conseguiu buscar sem sinal — o nome do local, a altitude e o tempo na data e hora do próprio registro — a partir das coordenadas de cada registro (seção 5.4).</li>
 <li><b>Exporta</b> uma pasta por registro, com o nome que você escolher e a hora do WAV corrigida quando necessário, pronta para o Rthoptera Desk.</li>
 </ul>
 <div class="note"><b>Seus originais nunca são alterados.</b> O aplicativo apenas lê os arquivos do gravador e os registros do Field. Tudo o que ele muda (nomes, horários) vai para as cópias que escreve ao exportar.</div>
@@ -24,7 +25,7 @@
 <p>A interface está disponível em inglês, espanhol, italiano e português: escolha o idioma no seletor 🌐 no canto superior direito. A escolha é lembrada. Seja qual for o idioma, os arquivos que o aplicativo escreve (campos do JSON e seus valores) estão sempre em inglês, para serem lidos da mesma forma em qualquer lugar, como no Rthoptera Desk.</p>
 
 <h1 id="c2">2. Instalação</h1>
-<p>No Windows, execute o instalador <code>Rthoptera File Explorer_0.1.0_x64-setup.exe</code> (ou o <code>.msi</code>). O aplicativo não precisa de conexão com a internet, exceto para os blocos do mapa.</p>
+<p>No Windows, execute o instalador <code>Rthoptera File Explorer_0.2.0_x64-setup.exe</code> (ou o <code>.msi</code>). O aplicativo não precisa de conexão com a internet, exceto para os blocos do mapa e para <b>Completar dados faltantes</b> (seção 5.4).</p>
 <p>Para executá-lo a partir do código-fonte: instale o Node.js 20 ou mais recente, o Rust e os pré-requisitos do Tauri 2; depois, na pasta do projeto, <code>npm install</code> e <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Testar sem seus dados.</b> O projeto inclui uma sessão de exemplo (<code>node scripts/make-sample.mjs</code> grava <code>sample/field</code> e <code>sample/card</code>): abra a primeira com <b>Abrir pasta do Field</b> e adicione a segunda com <b>Adicionar áudio do gravador</b>.</div>
 
@@ -43,14 +44,14 @@
 <li>Envie os registros do Field para o computador, ex.: para <code>D:\Viagem\2026-11-20\field</code>: no Rthoptera Field → Saved Places, compartilhe cada registro (<b>Share all (zip)</b>) por AirDrop, Arquivos, cabo ou e-mail.</li>
 </ol>
 <h2 id="s3-4">3.4 No Rthoptera File Explorer</h2>
-<p>Abra a pasta do Field e adicione a cópia do cartão (capítulo 5); verifique a lista, o mapa e as gravações (capítulos 6–8); escolha os nomes (capítulo 9); exporte (capítulo 10).</p>
+<p>Abra a pasta do Field e adicione a cópia do cartão (capítulo 5); verifique a lista, o mapa e as gravações (capítulos 6–8); complete o que faltar (seção 5.4); escolha os nomes (capítulo 9); exporte (capítulo 10).</p>
 <h2 id="s3-5">3.5 No Rthoptera Desk</h2>
 <p>Abra a pasta exportada. Cada pasta de registro tem a mesma estrutura de um registro feito com o microfone do telefone no Rthoptera Field, então o Desk lê ambos da mesma forma: os metadados a partir do JSON e o áudio a partir do WAV indicado nele.</p>
 
 <h1 id="c4">4. Um passeio pela janela</h1>
 <figure><img src="shots/main_pt.png"><figcaption>A janela principal com uma sessão carregada: os registros à esquerda, o mapa, o registro selecionado à direita e seu áudio embaixo.</figcaption></figure>
 <table class="plain">
-<tr><td><b>Barra superior</b></td><td><b>Abrir pasta do Field</b>, <b>Adicionar áudio do gravador</b>, <b>Nomes…</b>, <b>Exportar para o Rthoptera Desk…</b>, <b>Limpar</b> e o seletor de idioma. Abaixo, uma linha de status diz o que acabou de ser feito.</td></tr>
+<tr><td><b>Barra superior</b></td><td><b>Abrir pasta do Field</b>, <b>Adicionar áudio do gravador</b>, <b>Nomes…</b>, <b>Completar dados faltantes…</b>, <b>Exportar para o Rthoptera Desk…</b>, <b>Limpar</b> e o seletor de idioma. Abaixo, uma linha de status diz o que acabou de ser feito.</td></tr>
 <tr><td><b>Lista de registros</b> (esquerda)</td><td>As pastas abertas, um resumo (registros, com áudio, que precisam de atenção, defasagem do relógio do gravador), o filtro <b>Todos / Precisam de atenção</b> e uma linha por registro: hora, estado, pareamento, nome de exportação, local e espécie, arquivo de áudio e qualquer problema. Embaixo, os arquivos WAV que não pertencem a nenhum registro.</td></tr>
 <tr><td><b>Mapa</b> (centro)</td><td>Um marcador por registro: <span style="color:#3f8a4e">verde</span> pareado, <span style="color:#c0802a">laranja</span> pareado mas a verificar, <span style="color:#b0473a">vermelho</span> sem áudio. Clique em um marcador para selecionar o registro. O botão no canto superior direito alterna entre mapa e satélite.</td></tr>
 <tr><td><b>Painel do registro</b> (direita)</td><td>O registro selecionado: nome de exportação, avisos, hora, local, posição, temperatura, espécie, gravador, formato do áudio, a hora escrita no WAV, como foi pareado, a tomada, as notas, a nota de voz e um link para a pasta do registro.</td></tr>
@@ -64,6 +65,23 @@
 <p><b>Adicionar áudio do gravador</b> lê uma pasta (ex.: a cópia do cartão) e suas subpastas e lista cada arquivo WAV com seu formato, duração e a hora de gravação que o gravador escreveu nele (os blocos <code>bext</code> e <code>iXML</code> dos arquivos Broadcast WAV). Os arquivos ocultos do macOS em cartões SD (<code>._…</code>) são ignorados.</p>
 <h2 id="s5-3">5.3 Várias pastas</h2>
 <p>Os dois botões podem ser usados várias vezes (vários dias, vários cartões); os registros e arquivos se somam aos já carregados e tudo é pareado de novo. <b>Limpar</b> recomeça. Clique no nome de uma pasta na lista para abri-la no explorador de arquivos.</p>
+
+<h2 id="s5-4">5.4 Completar dados faltantes</h2>
+<p>O Rthoptera Field precisa de conexão para buscar o nome do local, a altitude e o tempo. Um registro salvo sem sinal mantém a posição e a hora, mas esses campos ficam vazios. <b>Completar dados faltantes…</b> os busca a partir das coordenadas de cada registro, aqui, num computador com internet, antes de escolher os nomes.</p>
+<figure class="narrow"><img src="shots/complete_pt.png"><figcaption>Completar dados faltantes: o que falta na sessão, o que buscar e o resultado. Os valores buscados aparecem marcados “(buscado)” no painel do registro.</figcaption></figure>
+<table>
+<tr><th>Dado</th><th>Fonte</th><th>Escrito em</th></tr>
+<tr><td>País, código do país de 3 letras, localidade (“local, região”, como o Field escreve)</td><td>OpenStreetMap (Nominatim)</td><td><code>country</code>, <code>locality</code>, <code>country_iso3</code></td></tr>
+<tr><td>Altitude</td><td>Open-Meteo, modelo de terreno (a mesma fonte que o Field usa)</td><td><code>elevation_m</code>, com <code>elevation_source</code> = <code>dem</code></td></tr>
+<tr><td>Nebulosidade e tempo na data e hora do registro</td><td>Open-Meteo, histórico do tempo</td><td><code>cloud_cover_pct</code>, <code>weather</code>, com <code>weather_source</code> = <code>open-meteo-history</code></td></tr>
+</table>
+<ul>
+<li><b>Só os campos vazios são preenchidos.</b> O que foi digitado ou medido em campo nunca é substituído.</li>
+<li><b>Os originais não são alterados.</b> Os valores vão para os registros mantidos pelo aplicativo e, daí, para as cópias exportadas. Eles ficam até <b>Limpar</b> ou até fechar o aplicativo: complete e exporte na mesma sessão.</li>
+<li><b>Os nomes acompanham.</b> Os nomes que usam o país ou a localidade mudam na hora.</li>
+<li>A fonte de cada valor fica anotada no JSON exportado (apêndice). Os nomes de lugares são pedidos no máximo uma vez por segundo, como pede o OpenStreetMap; registros no mesmo ponto compartilham uma consulta.</li>
+<li>Registros sem coordenadas não podem ser completados; a janela diz quantos são. O tempo precisa da hora do registro e não é buscado para um momento que ainda não passou.</li>
+</ul>
 
 <h1 id="c6">6. Como registros e arquivos de áudio são pareados</h1>
 <h2 id="s6-1">6.1 Ordem de pareamento</h2>
@@ -138,6 +156,7 @@
 <tr><td>Um registro foi pareado com o arquivo errado</td><td>Provavelmente vários cartões ou dias com os mesmos nomes de arquivo: abra só as pastas da sessão, ou verifique a hora mostrada no painel do registro.</td></tr>
 <tr><td>O espectrograma não aparece</td><td>O arquivo não pôde ser lido (o painel do registro mostra o erro), ou o registro não tem áudio.</td></tr>
 <tr><td>O mapa fica cinza</td><td>Os blocos do mapa precisam de conexão com a internet; todo o resto funciona sem ela.</td></tr>
+<tr><td>Completar dados faltantes não encontra nada</td><td>Precisa de conexão com a internet; a janela indica o que não foi encontrado em cada registro.</td></tr>
 </table>
 
 <h1 id="c12">12. Apêndice: o bloco <code>ingest</code></h1>
@@ -153,3 +172,4 @@
 <tr><td><code>wav_time_corrected_h</code></td><td>horas que a hora de gravação da cópia foi deslocada (0 se não)</td></tr>
 <tr><td><code>issues</code></td><td>as mensagens do capítulo 6, em inglês</td></tr>
 </table>
+<p>Os valores preenchidos por <b>Completar dados faltantes</b> são listados em <code>field_record.completed_online</code>: <code>completed_utc</code> (quando) e <code>sources</code> (cada campo e de onde veio).</p>

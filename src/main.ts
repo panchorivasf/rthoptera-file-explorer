@@ -617,7 +617,7 @@ else if (!isTauri()) status('Preview in a browser: folders can only be opened in
 else status('Open a folder of Rthoptera Field records (record folders or their shared .zip files).');
 
 // ?demo: the sample session loaded by itself (screenshots, trying the interface in a browser);
-// &dialog=names|export|complete opens that dialog
+// &dialog=names|export|complete opens that dialog (&run also looks up)
 async function startDemo() {
   await addFolder('field');
   await addFolder('audio');
@@ -626,6 +626,10 @@ async function startDemo() {
   const d = new URLSearchParams(location.search).get('dialog');
   if (d === 'names') $('btn-names').click();
   if (d === 'export') $('btn-export').click();
-  if (d === 'complete') $('btn-complete').click();
+  if (d === 'complete') {
+    $('btn-complete').click();
+    // &run: press Look up too (the manual's screenshot shows real results)
+    if (new URLSearchParams(location.search).has('run')) $('complete-go').click();
+  }
   (window as unknown as { __ready: boolean }).__ready = true;
 }

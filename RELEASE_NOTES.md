@@ -1,23 +1,26 @@
-## Rthoptera File Explorer 0.1.0 — first release
+## Rthoptera File Explorer 0.2.0
 
-The step between the field and the analysis: Rthoptera Field records and the audio of an
-external recorder (e.g. a Sound Devices MixPre), paired, checked and ready for Rthoptera Desk.
+**Complete missing data.** Rthoptera Field needs a connection to look up the place name, the
+elevation and the weather; a record saved without signal keeps its position and time, but those
+fields stay empty. The new **Complete missing data…** button looks them up from each record's
+coordinates, at a computer with internet, before the names are chosen:
 
-**What it does**
+- **Country, 3-letter country code and locality** ("place, region", as Field writes it), from
+  OpenStreetMap (Nominatim).
+- **Elevation**, from Open-Meteo's terrain model — the same source Field uses.
+- **Cloud cover and weather at the record's own date and hour**, from Open-Meteo's weather
+  history — something Field cannot have offline.
 
-- Opens folders of Rthoptera Field records (record folders or the `.zip` files Field shares,
-  unpacked on request) and folders of recorder audio.
-- Pairs every record with its WAV: the phone's own recording, the recorder's file name saved
-  by Field (checked against the time), or the time alone.
-- Map of the records (map / satellite), coloured by state; spectrogram, waveform and time
-  axis of each recording, with channel choice, zoom and playback speed.
-- Detects a recorder set to the wrong **time zone** (a difference of whole hours between the
-  WAV and the record) and drifting clocks; lists missing audio and WAVs with no record.
-- Exports one folder per record — JSON, WAV, map image and voice note, all with one name built
-  from labels you choose (country code, locality, date, time, temperature, species, specimen,
-  take, recorder file name, own text) — with the WAV copies' time stamp (`bext` / `iXML`)
-  corrected when the recorder's time zone was off. Originals are never modified.
-- Interface in **English, Spanish, Italian and Portuguese**.
+Only empty fields are filled: what was typed or measured in the field is never replaced. The
+original records are not changed; the values go into the exported copies, and each one's source is
+noted in the JSON (`field_record.completed_online`). Export names that use the country or the
+locality follow at once. Rthoptera Desk 0.9.7 reads the elevation, weather and cloud cover into its
+export tables.
+
+**Also**
+
+- The record panel shows the weather and cloud cover, and marks values that were looked up.
+- Manual: new section 5.4, in English, Spanish, Italian and Portuguese, with new screenshots.
 
 **Downloads**
 

@@ -7,6 +7,7 @@
 <li><b>Abbina</b> ogni registrazione al suo file WAV: in base al nome del file del registratore che Field ha salvato per la ripresa, oppure in base all'ora.</li>
 <li>Mostra le registrazioni su una <b>mappa</b> e ogni registrazione come <b>spettrogramma</b> con la sua forma d'onda, per ascoltarla e controllarla.</li>
 <li>Segnala ciò che va controllato: un registratore con il <b>fuso orario</b> sbagliato, un orologio sfasato, audio mancante, file senza registrazione.</li>
+<li><b>Completa</b> ciò che Field non ha potuto cercare senza segnale — il nome del luogo, l'altitudine e il meteo alla data e all'ora del record stesso — a partire dalle coordinate di ogni record (sezione 5.4).</li>
 <li><b>Esporta</b> una cartella per registrazione, con il nome che scegli e l'ora del WAV corretta quando serve, pronta per Rthoptera Desk.</li>
 </ul>
 <div class="note"><b>I tuoi originali non vengono mai modificati.</b> L'applicazione legge soltanto i file del registratore e le registrazioni di Field. Tutto ciò che cambia (nomi, orari) va nelle copie che scrive durante l'esportazione.</div>
@@ -24,7 +25,7 @@
 <p>L'interfaccia è disponibile in inglese, spagnolo, italiano e portoghese: scegli la lingua con il selettore 🌐 in alto a destra. La scelta viene ricordata. Qualunque sia la lingua, i file scritti dall'applicazione (campi del JSON e i loro valori) sono sempre in inglese, così si leggono allo stesso modo ovunque, come in Rthoptera Desk.</p>
 
 <h1 id="c2">2. Installazione</h1>
-<p>Su Windows, esegui il programma di installazione <code>Rthoptera File Explorer_0.1.0_x64-setup.exe</code> (oppure il <code>.msi</code>). L'applicazione non richiede una connessione a internet, tranne che per le tessere della mappa.</p>
+<p>Su Windows, esegui il programma di installazione <code>Rthoptera File Explorer_0.2.0_x64-setup.exe</code> (oppure il <code>.msi</code>). L'applicazione non richiede una connessione a internet, tranne che per le tessere della mappa e per <b>Completa i dati mancanti</b> (sezione 5.4).</p>
 <p>Per eseguirla dal codice sorgente: installa Node.js 20 o successivo, Rust e i prerequisiti di Tauri 2; poi, nella cartella del progetto, <code>npm install</code> e <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Provarla senza i tuoi dati.</b> Il progetto include una sessione di esempio (<code>node scripts/make-sample.mjs</code> scrive <code>sample/field</code> e <code>sample/card</code>): apri la prima con <b>Apri cartella di Field</b> e aggiungi la seconda con <b>Aggiungi audio del registratore</b>.</div>
 
@@ -43,14 +44,14 @@
 <li>Invia le registrazioni di Field al computer, es. in <code>D:\Viaggio\2026-11-20\field</code>: in Rthoptera Field → Saved Places, condividi ogni registrazione (<b>Share all (zip)</b>) via AirDrop, File, cavo o e-mail.</li>
 </ol>
 <h2 id="s3-4">3.4 In Rthoptera File Explorer</h2>
-<p>Apri la cartella di Field e aggiungi la copia della scheda (capitolo 5); controlla l'elenco, la mappa e le registrazioni (capitoli 6–8); scegli i nomi (capitolo 9); esporta (capitolo 10).</p>
+<p>Apri la cartella di Field e aggiungi la copia della scheda (capitolo 5); controlla l'elenco, la mappa e le registrazioni (capitoli 6–8); completa ciò che manca (sezione 5.4); scegli i nomi (capitolo 9); esporta (capitolo 10).</p>
 <h2 id="s3-5">3.5 In Rthoptera Desk</h2>
 <p>Apri la cartella esportata. Ogni cartella di registrazione ha la stessa struttura di una registrazione fatta con il microfono del telefono in Rthoptera Field, quindi Desk le legge allo stesso modo: i metadati dal JSON, l'audio dal WAV che vi è indicato.</p>
 
 <h1 id="c4">4. Panoramica della finestra</h1>
 <figure><img src="shots/main_it.png"><figcaption>La finestra principale con una sessione caricata: le registrazioni a sinistra, la mappa, la registrazione selezionata a destra e il suo audio in basso.</figcaption></figure>
 <table class="plain">
-<tr><td><b>Barra superiore</b></td><td><b>Apri cartella di Field</b>, <b>Aggiungi audio del registratore</b>, <b>Nomi…</b>, <b>Esporta per Rthoptera Desk…</b>, <b>Svuota</b> e il selettore della lingua. Sotto, una riga di stato indica cosa è appena stato fatto.</td></tr>
+<tr><td><b>Barra superiore</b></td><td><b>Apri cartella di Field</b>, <b>Aggiungi audio del registratore</b>, <b>Nomi…</b>, <b>Completa i dati mancanti…</b>, <b>Esporta per Rthoptera Desk…</b>, <b>Svuota</b> e il selettore della lingua. Sotto, una riga di stato indica cosa è appena stato fatto.</td></tr>
 <tr><td><b>Elenco delle registrazioni</b> (sinistra)</td><td>Le cartelle aperte, un riepilogo (registrazioni, con audio, da controllare, sfasamento dell'orologio del registratore), il filtro <b>Tutti / Da controllare</b> e una riga per registrazione: ora, stato, abbinamento, nome di esportazione, luogo e specie, file audio ed eventuali problemi. In fondo, i file WAV che non appartengono a nessuna registrazione.</td></tr>
 <tr><td><b>Mappa</b> (centro)</td><td>Un segnaposto per registrazione: <span style="color:#3f8a4e">verde</span> abbinata, <span style="color:#c0802a">arancione</span> abbinata ma da controllare, <span style="color:#b0473a">rosso</span> senza audio. Clicca un segnaposto per selezionare la registrazione. Il pulsante in alto a destra passa da mappa a satellite.</td></tr>
 <tr><td><b>Pannello della registrazione</b> (destra)</td><td>La registrazione selezionata: nome di esportazione, avvisi, ora, luogo, posizione, temperatura, specie, registratore, formato dell'audio, l'ora scritta nel WAV, come è stata abbinata, la ripresa, le note, la nota vocale e un collegamento alla cartella della registrazione.</td></tr>
@@ -64,6 +65,23 @@
 <p><b>Aggiungi audio del registratore</b> legge una cartella (es. la copia della scheda) e le sue sottocartelle ed elenca ogni file WAV con il suo formato, la durata e l'ora di registrazione che il registratore vi ha scritto (i blocchi <code>bext</code> e <code>iXML</code> dei file Broadcast WAV). I file nascosti di macOS sulle schede SD (<code>._…</code>) vengono ignorati.</p>
 <h2 id="s5-3">5.3 Più cartelle</h2>
 <p>Entrambi i pulsanti si possono usare più volte (più giorni, più schede); registrazioni e file si aggiungono a quelli già caricati e tutto viene abbinato di nuovo. <b>Svuota</b> ricomincia da capo. Clicca il nome di una cartella nell'elenco per aprirla in Esplora file.</p>
+
+<h2 id="s5-4">5.4 Completare i dati mancanti</h2>
+<p>Rthoptera Field ha bisogno di una connessione per cercare il nome del luogo, l'altitudine e il meteo. Un record salvato senza segnale conserva posizione e ora, ma quei campi restano vuoti. <b>Completa i dati mancanti…</b> li cerca a partire dalle coordinate di ogni record, qui, su un computer con internet, prima di scegliere i nomi.</p>
+<figure class="narrow"><img src="shots/complete_it.png"><figcaption>Completa i dati mancanti: cosa manca nella sessione, cosa cercare e il risultato. I valori cercati sono segnati «(cercato)» nel pannello del record.</figcaption></figure>
+<table>
+<tr><th>Dato</th><th>Fonte</th><th>Scritto in</th></tr>
+<tr><td>Paese, codice paese di 3 lettere, località («luogo, regione», come la scrive Field)</td><td>OpenStreetMap (Nominatim)</td><td><code>country</code>, <code>locality</code>, <code>country_iso3</code></td></tr>
+<tr><td>Altitudine</td><td>Open-Meteo, modello del terreno (la stessa fonte usata da Field)</td><td><code>elevation_m</code>, con <code>elevation_source</code> = <code>dem</code></td></tr>
+<tr><td>Copertura nuvolosa e meteo alla data e all'ora del record</td><td>Open-Meteo, storico meteo</td><td><code>cloud_cover_pct</code>, <code>weather</code>, con <code>weather_source</code> = <code>open-meteo-history</code></td></tr>
+</table>
+<ul>
+<li><b>Si compilano solo i campi vuoti.</b> Ciò che è stato scritto o misurato sul campo non viene mai sostituito.</li>
+<li><b>Gli originali non vengono modificati.</b> I valori vanno nei record tenuti dall'applicazione e da lì nelle copie esportate. Restano fino a <b>Svuota</b> o alla chiusura dell'applicazione: completa ed esporta nella stessa sessione.</li>
+<li><b>I nomi si aggiornano.</b> I nomi che usano il paese o la località cambiano subito.</li>
+<li>La fonte di ogni valore è annotata nel JSON esportato (appendice). I nomi di luogo si chiedono al massimo una volta al secondo, come chiede OpenStreetMap; i record nello stesso punto condividono una richiesta.</li>
+<li>I record senza coordinate non si possono completare; la finestra dice quanti sono. Il meteo richiede l'ora del record e non si cerca per un momento non ancora trascorso.</li>
+</ul>
 
 <h1 id="c6">6. Come vengono abbinate registrazioni e file audio</h1>
 <h2 id="s6-1">6.1 Ordine di abbinamento</h2>
@@ -138,6 +156,7 @@
 <tr><td>Una registrazione è abbinata al file sbagliato</td><td>Probabilmente più schede o giorni con gli stessi nomi di file: apri solo le cartelle della sessione, oppure controlla l'ora mostrata nel pannello della registrazione.</td></tr>
 <tr><td>Lo spettrogramma non compare</td><td>Il file non è stato letto (il pannello della registrazione mostra l'errore), oppure la registrazione non ha audio.</td></tr>
 <tr><td>La mappa è grigia</td><td>Le tessere della mappa richiedono una connessione a internet; tutto il resto funziona senza.</td></tr>
+<tr><td>Completa i dati mancanti non trova nulla</td><td>Serve una connessione a internet; la finestra indica cosa non è stato trovato per ogni record.</td></tr>
 </table>
 
 <h1 id="c12">12. Appendice: il blocco <code>ingest</code></h1>
@@ -153,3 +172,4 @@
 <tr><td><code>wav_time_corrected_h</code></td><td>ore di cui è stata spostata l'ora di registrazione della copia (0 se no)</td></tr>
 <tr><td><code>issues</code></td><td>i messaggi del capitolo 6, in inglese</td></tr>
 </table>
+<p>I valori compilati con <b>Completa i dati mancanti</b> sono elencati in <code>field_record.completed_online</code>: <code>completed_utc</code> (quando) e <code>sources</code> (ogni campo e la sua provenienza).</p>

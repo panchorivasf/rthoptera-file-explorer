@@ -7,6 +7,7 @@
 <li><b>Pairs</b> every record with its WAV file: by the recorder's file name that Field saved for the take, or by time.</li>
 <li>Shows the records on a <b>map</b> and each recording as a <b>spectrogram</b> with its waveform, to listen to it and check it.</li>
 <li>Flags what needs attention: a recorder set to the wrong <b>time zone</b>, a drifting clock, missing audio, files without a record.</li>
+<li><b>Completes</b> what Field could not look up without signal — the place name, the elevation and the weather at the record's own date and hour — from each record's coordinates (section 5.4).</li>
 <li><b>Exports</b> one folder per record, named the way you choose, with the WAV's time stamp corrected when needed — ready for Rthoptera Desk.</li>
 </ul>
 <div class="note"><b>Your originals are never changed.</b> The application only reads the recorder's files and the Field records. Everything it changes (names, time stamps) goes into the copies it writes when exporting.</div>
@@ -24,7 +25,7 @@
 <p>The interface is available in English, Spanish, Italian and Portuguese: choose the language with the 🌐 selector at the top right. The choice is remembered. Whatever the language, the files the application writes (JSON fields and their values) are always in English, so they read the same everywhere — as in Rthoptera Desk.</p>
 
 <h1 id="c2">2. Installation</h1>
-<p>On Windows, run the installer <code>Rthoptera File Explorer_0.1.0_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles.</p>
+<p>On Windows, run the installer <code>Rthoptera File Explorer_0.2.0_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles and for <b>Complete missing data</b> (section 5.4).</p>
 <p>To run it from the source code: install Node.js 20 or newer, Rust and the Tauri 2 prerequisites; then, in the project folder, <code>npm install</code> and <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Trying it without your data.</b> The project includes a sample session (<code>node scripts/make-sample.mjs</code> writes <code>sample/field</code> and <code>sample/card</code>): open the first with <b>Open Field folder</b> and add the second with <b>Add recorder audio</b>.</div>
 
@@ -43,14 +44,14 @@
 <li>Send the Field records to the computer, e.g. into <code>D:\Trip\2026-11-20\field</code>: in Rthoptera Field → Saved Places, share each record (<b>Share all (zip)</b>) by AirDrop, Files, cable or e-mail.</li>
 </ol>
 <h2 id="s3-4">3.4 In Rthoptera File Explorer</h2>
-<p>Open the Field folder and add the copy of the card (chapter 5); check the list, the map and the recordings (chapters 6–8); choose the names (chapter 9); export (chapter 10).</p>
+<p>Open the Field folder and add the copy of the card (chapter 5); check the list, the map and the recordings (chapters 6–8); complete what is missing (section 5.4); choose the names (chapter 9); export (chapter 10).</p>
 <h2 id="s3-5">3.5 In Rthoptera Desk</h2>
 <p>Open the export folder. Each record folder has the same layout as a record made with the phone's own microphone in Rthoptera Field, so Desk reads both the same way: metadata from the JSON, audio from the WAV named in it.</p>
 
 <h1 id="c4">4. A tour of the window</h1>
 <figure><img src="shots/main_en.png"><figcaption>The main window with a session loaded: records on the left, the map, the selected record on the right and its audio at the bottom.</figcaption></figure>
 <table class="plain">
-<tr><td><b>Top bar</b></td><td><b>Open Field folder</b>, <b>Add recorder audio</b>, <b>Names…</b>, <b>Export for Rthoptera Desk…</b>, <b>Clear</b> and the language selector. Under them, a status line says what was just done.</td></tr>
+<tr><td><b>Top bar</b></td><td><b>Open Field folder</b>, <b>Add recorder audio</b>, <b>Names…</b>, <b>Complete missing data…</b>, <b>Export for Rthoptera Desk…</b>, <b>Clear</b> and the language selector. Under them, a status line says what was just done.</td></tr>
 <tr><td><b>Record list</b> (left)</td><td>The folders opened, a summary (records, with audio, needing attention, the recorder's clock offset), the filter <b>All / Needing attention</b>, and one line per record: time, state, pairing, export name, place and species, audio file and any problem. At the bottom, the WAV files that belong to no record.</td></tr>
 <tr><td><b>Map</b> (centre)</td><td>One pin per record: <span style="color:#3f8a4e">green</span> paired, <span style="color:#c0802a">orange</span> paired but to be checked, <span style="color:#b0473a">red</span> no audio. Click a pin to select the record. The button at the top right switches between map and satellite.</td></tr>
 <tr><td><b>Record panel</b> (right)</td><td>The selected record: export name, warnings, time, place, position, temperature, species, recorder, audio format, the time written in the WAV, how it was paired, the take, the notes, the voice note and a link to the record's folder.</td></tr>
@@ -64,6 +65,23 @@
 <p><b>Add recorder audio</b> reads a folder (e.g. the copy of the card) and its subfolders and lists every WAV file with its format, duration and the recording time the recorder wrote inside it (the <code>bext</code> and <code>iXML</code> blocks of Broadcast WAV files). Files hidden by macOS on SD cards (<code>._…</code>) are ignored.</p>
 <h2 id="s5-3">5.3 Several folders</h2>
 <p>Both buttons can be used several times (several days, several cards); the records and files are added to those already loaded and everything is paired again. <b>Clear</b> starts over. Click a folder's name in the list to open it in the file explorer.</p>
+
+<h2 id="s5-4">5.4 Completing missing data</h2>
+<p>Rthoptera Field needs a connection to look up the place name, the elevation and the weather. A record saved without signal keeps its position and time, but those fields stay empty. <b>Complete missing data…</b> looks them up from each record's coordinates, here at a computer with internet, before the names are chosen.</p>
+<figure class="narrow"><img src="shots/complete_en.png"><figcaption>Complete missing data: what is missing in the session, what to look up, and the result. Values looked up are marked “(looked up)” in the record panel.</figcaption></figure>
+<table>
+<tr><th>Data</th><th>Source</th><th>Written into</th></tr>
+<tr><td>Country, 3-letter country code, locality (“place, region”, as Field writes it)</td><td>OpenStreetMap (Nominatim)</td><td><code>country</code>, <code>locality</code>, <code>country_iso3</code></td></tr>
+<tr><td>Elevation</td><td>Open-Meteo, terrain model (the same source Field uses)</td><td><code>elevation_m</code>, with <code>elevation_source</code> = <code>dem</code></td></tr>
+<tr><td>Cloud cover and weather at the record's date and hour</td><td>Open-Meteo, weather history</td><td><code>cloud_cover_pct</code>, <code>weather</code>, with <code>weather_source</code> = <code>open-meteo-history</code></td></tr>
+</table>
+<ul>
+<li><b>Only empty fields are filled.</b> What was typed or measured in the field is never replaced.</li>
+<li><b>Originals are not changed.</b> The values go into the records held by the application, and from there into the exported copies. They are kept until <b>Clear</b> or until the application is closed, so complete and export in the same session.</li>
+<li><b>Names follow.</b> Names that use the country or the locality are updated at once.</li>
+<li>Each value's source is noted in the exported JSON (appendix). Place names are asked at most once a second, as OpenStreetMap asks; records at the same spot share one request.</li>
+<li>Records without coordinates cannot be completed; the dialog says how many there are. The weather needs the record's time, and is not looked up for a moment that has not passed.</li>
+</ul>
 
 <h1 id="c6">6. How records and audio files are paired</h1>
 <h2 id="s6-1">6.1 Pairing order</h2>
@@ -138,6 +156,7 @@
 <tr><td>A record is paired with the wrong file</td><td>Probably several cards or days with the same file names: open only the folders of the session, or check the time shown in the record panel.</td></tr>
 <tr><td>No spectrogram</td><td>The file could not be read (the record panel shows the error), or the record has no audio.</td></tr>
 <tr><td>The map is grey</td><td>The map tiles need an internet connection; everything else works without it.</td></tr>
+<tr><td>Complete missing data finds nothing</td><td>It needs an internet connection; the dialog lists what could not be found for each record.</td></tr>
 </table>
 
 <h1 id="c12">12. Appendix: the <code>ingest</code> block</h1>
@@ -153,3 +172,4 @@
 <tr><td><code>wav_time_corrected_h</code></td><td>hours the copy's recording time was moved (0 if not)</td></tr>
 <tr><td><code>issues</code></td><td>the messages of chapter 6, in English</td></tr>
 </table>
+<p>Values filled in by <b>Complete missing data</b> are listed in <code>field_record.completed_online</code>: <code>completed_utc</code> (when) and <code>sources</code> (each field and where it came from).</p>
