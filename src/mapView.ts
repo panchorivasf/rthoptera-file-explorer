@@ -1,6 +1,10 @@
 // The map of records (adapted from SongMeter Visualizer's mapView): one pin per record,
-// coloured by its state; the selected one is ringed.
-import L from 'leaflet';
+// coloured by its state; the selected one is ringed. Pins close together are grouped into a
+// numbered cluster (leaflet.markercluster) that opens as the map is zoomed in; pins at the very
+// same spot (a detector left in place) spread out when their cluster is clicked.
+import L from './leafletGlobal';
+import 'leaflet.markercluster';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
 import type { Pair } from './types';
 
 export type PinState = 'ok' | 'issue' | 'none';
@@ -12,13 +16,31 @@ export function pinState(p: Pair): PinState {
 
 const COLOR: Record<PinState, string> = { ok: '#7aa882', issue: '#e0a458', none: '#c45c4a' };
 
+// an upright teardrop, its tip exactly on the place (the anchor is the bottom centre)
 function icon(state: PinState, active: boolean): L.DivIcon {
-  const size: [number, number] = active ? [28, 34] : [22, 28];
+  const [w, h] = active ? [30, 40] : [22, 30];
   return L.divIcon({
     className: active ? 'rf-marker is-active' : 'rf-marker',
-    html: `<span class="rf-pin" style="--pin:${COLOR[state]}"></span>`,
-    iconSize: size,
-    iconAnchor: active ? [14, 30] : [11, 26],
+    html:
+      `<svg viewBox="0 0 24 32" width="${w}" height="${h}" aria-hidden="true">` +
+      `<path class="rf-pin" d="M12 31C12 31 2.5 19.5 2.5 11.5a9.5 9.5 0 0 1 19 0C21.5 19.5 12 31 12 31Z" fill="${COLOR[state]}"/>` +
+      `<circle cx="12" cy="11.5" r="3.6" fill="#0b1410" fill-opacity="0.55"/></svg>`,
+    iconSize: [w, h],
+    iconAnchor: [w / 2, h],
+  });
+}
+
+// a cluster: how many pins, coloured by the most urgent state inside (issue, no audio, paired)
+const RANK: PinState[] = ['issue', 'none', 'ok'];
+function clusterIcon(c: L.MarkerCluster): L.DivIcon {
+  const states = new Set(c.getAllChildMarkers().map((m) => (m.options as { state?: PinState }).state ?? 'ok'));
+  const worst = RANK.find((s) => states.has(s)) ?? 'ok';
+  const n = c.getChildCount();
+  const size = n < 10 ? 30 : n < 100 ? 36 : 42;
+  return L.divIcon({
+    className: 'rf-cluster',
+    html: `<span style="--pin:${COLOR[worst]}">${n}</span>`,
+    iconSize: [size, size],
   });
 }
 
@@ -41,7 +63,14 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
   });
   osm.addTo(map);
   L.control.layers({ Map: osm, Satellite: sat }, undefined, { position: 'topright' }).addTo(map);
-  const layer = L.layerGroup().addTo(map);
+  const layer = L.markerClusterGroup({
+    maxClusterRadius: 36, // px: only pins that would overlap are grouped
+    spiderfyOnMaxZoom: true, // pins at the same spot fan out at the last zoom
+    showCoverageOnHover: false,
+    iconCreateFunction: clusterIcon,
+  }).addTo(map);
+  // the ring follows the map as clusters open and close
+  layer.on('animationend', () => drawRing());
   const ring = L.layerGroup().addTo(map);
   const markers = new Map<string, { m: L.Marker; p: Pair }>();
   let active: string | null = null;
@@ -49,9 +78,10 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
   function drawRing() {
     ring.clearLayers();
     const it = active ? markers.get(active) : null;
-    if (!it) return;
+    // only around a pin that is shown (not one inside a cluster)
+    if (!it || !layer.getVisibleParent(it.m) || layer.getVisibleParent(it.m) !== it.m) return;
     const ll = it.m.getLatLng();
-    L.circleMarker(ll, { radius: 18, color: '#f0e0a8', weight: 3, fillOpacity: 0.08, interactive: false }).addTo(ring);
+    L.circleMarker(ll, { radius: 20, color: '#f0e0a8', weight: 3, fillOpacity: 0.08, interactive: false }).addTo(ring);
   }
 
   return {
@@ -62,9 +92,9 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
       for (const p of pairs) {
         const r = p.record;
         if (r.lat === null || r.lon === null) continue;
-        const m = L.marker([r.lat, r.lon], { icon: icon(pinState(p), p.record.id === active), title: r.name });
+        const m = L.marker([r.lat, r.lon], { icon: icon(pinState(p), p.record.id === active), title: r.name, state: pinState(p) } as L.MarkerOptions);
         m.on('click', () => onSelect(r.id));
-        m.addTo(layer);
+        layer.addLayer(m);
         markers.set(r.id, { m, p });
         bounds.push([r.lat, r.lon]);
       }
@@ -84,7 +114,8 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
       }
       drawRing();
       const it = id ? markers.get(id) : null;
-      if (it && pan) map.panTo(it.m.getLatLng());
+      // chosen in the list: zoom in just enough to bring the pin out of its cluster
+      if (it && pan) layer.zoomToShowLayer(it.m, () => drawRing());
     },
     invalidate() {
       map.invalidateSize();

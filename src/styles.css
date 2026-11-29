@@ -70,8 +70,13 @@ a { color: var(--accent-hot); }
 .swatch.ok { background: var(--ok); }
 .swatch.issue { background: var(--issue); }
 .swatch.none { background: var(--none); }
-.rf-pin { display: block; width: 100%; height: 100%; background: var(--pin); border: 2px solid #0b1410; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
-.rf-marker.is-active .rf-pin { border-color: #f0e0a8; }
+.rf-marker { background: none; border: none; }
+.rf-marker svg { display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)); }
+.rf-pin { stroke: #0b1410; stroke-width: 1.6; }
+.rf-marker.is-active .rf-pin { stroke: #f0e0a8; stroke-width: 2.2; }
+/* a group of pins: the count, coloured by the most urgent state inside */
+.rf-cluster { background: none; border: none; }
+.rf-cluster span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--pin); color: #0b1410; font-weight: 700; font-size: 0.8rem; border: 2px solid #0b1410; box-shadow: 0 0 0 4px color-mix(in srgb, var(--pin) 35%, transparent), 0 2px 6px rgba(0, 0, 0, 0.5); }
 
 /* dock */
 .dock { border-left: 1px solid var(--line); background: var(--bg1); overflow-y: auto; min-height: 0; }
