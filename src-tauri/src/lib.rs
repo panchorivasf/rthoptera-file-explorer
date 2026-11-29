@@ -172,6 +172,27 @@ pub struct ExportFile {
     pub dst_name: String,
     /// seconds to move the recording time written in a WAV (time-zone fix), applied to the copy
     pub shift_secs: Option<i64>,
+    /// only these bytes of src (a voice note inside an Echo Meter WAV)
+    #[serde(default)]
+    pub range: Option<wav::ByteSpan>,
+}
+
+fn read_range(path: &str, r: wav::ByteSpan) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
+    f.seek(SeekFrom::Start(r.offset)).map_err(|e| e.to_string())?;
+    let mut b = vec![0u8; r.len as usize];
+    f.read_exact(&mut b).map_err(|e| format!("{path}: {e}"))?;
+    Ok(b)
+}
+
+/// Part of a file, for the record panel (an Echo Meter voice note).
+#[tauri::command]
+fn read_range_base64(path: String, offset: u64, len: u64) -> Result<String, String> {
+    if len > 60_000_000 {
+        return Err("too large to preview".into());
+    }
+    read_range(&path, wav::ByteSpan { offset, len }).map(|b| B64.encode(b))
 }
 
 #[derive(Debug, Deserialize)]
@@ -202,7 +223,12 @@ fn export_one(out_dir: &Path, it: &ExportItem) -> ExportResult {
         let mut notes = Vec::new();
         for f in &it.files {
             let dst = dir.join(&f.dst_name);
-            fs::copy(&f.src, &dst).map_err(|e| format!("{}: {e}", f.src))?;
+            match f.range {
+                Some(r) => fs::write(&dst, read_range(&f.src, r)?).map_err(|e| e.to_string())?,
+                None => {
+                    fs::copy(&f.src, &dst).map_err(|e| format!("{}: {e}", f.src))?;
+                }
+            }
             if let Some(secs) = f.shift_secs.filter(|s| *s != 0) {
                 let rep = wav::shift_time(&dst, secs)?;
                 notes.push(format!(
@@ -255,7 +281,7 @@ mod tests {
         let item = ExportItem {
             name: "USA_Test_20261128_191356".into(),
             json_text: "{\"format\":\"rthoptera-recording-metadata\"}".into(),
-            files: vec![ExportFile { src: src.to_string_lossy().into(), dst_name: "USA_Test_20261128_191356.wav".into(), shift_secs: Some(-3 * 3600) }],
+            files: vec![ExportFile { src: src.to_string_lossy().into(), dst_name: "USA_Test_20261128_191356.wav".into(), shift_secs: Some(-3 * 3600), range: None }],
         };
         let r = export_one(&out, &item);
         assert!(r.ok, "{}", r.message);
@@ -296,7 +322,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_folder, scan_folder, extract_zips, wav_excerpt, read_file_base64, export_records])
+        .invoke_handler(tauri::generate_handler![pick_folder, scan_folder, extract_zips, wav_excerpt, read_file_base64, read_range_base64, export_records])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

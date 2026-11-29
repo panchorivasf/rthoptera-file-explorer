@@ -253,6 +253,28 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(j.field_record.sound_bit_depth, 16);
   assert.equal(j.field_record.sound_sample_rate_hz, 256000);
   assert.deepEqual(ex[0].files, [{ src: 'E:/EMT/20220107_222042.wav', dstName: 'EMT_1.wav', shiftSecs: null }]);
+  assert.equal(j.field_record.voice_note, undefined, 'no voice note in that file');
+
+  // an Echo Meter voice note inside the WAV: exported as the record's voice note
+  const wn = emt('20240109_232353.wav', { embeddedNote: { offset: 3063706, len: 484096 } });
+  const exn = planExport([{ record: recordFromGuano(wn), wav: wn, how: 'own', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([[wn.path + '#guano', 'EMT_2']]), { includeWithoutAudio: false, fixTimeZone: true }, 'now');
+  assert.deepEqual(exn[0].files[1], { src: 'E:/EMT/20240109_232353.wav', dstName: 'EMT_2_note.wav', shiftSecs: null, range: { offset: 3063706, len: 484096 } });
+  assert.equal(JSON.parse(exn[0].jsonText).field_record.voice_note, 'EMT_2_note.wav');
+
+  // a temperature typed into the note (older sessions)
+  const { tempFromNote } = req('./guano.js');
+  const cases = {
+    'temp 11.5°C': 11.5, 't11.5C': 11.5, 'T 11.5 c': 11.5, 'tmp: 12C': 12, 'Temp=-2,5c': -2.5, 'temperature 12C': 12,
+    't52F': 11.1, 'TEMP 72 °F, windy': 22.2, 'cloudy, t 9C': 9, 'temp 20c, cloudy': 20,
+    'at 5C': null, 'test 12C': null, '12C': null, 'temp 11.5': null, 'temp 20 calls': null, 't 200C': null, '': null,
+  };
+  for (const [s, v] of Object.entries(cases)) assert.equal(tempFromNote(s), v, JSON.stringify(s));
+  const withTemp = recordFromGuano(emt('t.wav', { guano: text.replace('Note: ', 'Note: temp 11.5°C') }));
+  assert.equal(withTemp.tempC, 11.5);
+  assert.equal(withTemp.raw.recording_session.temp_c, 11.5);
+  assert.equal(withTemp.raw.field_record.temperature_source, 'note');
+  assert.ok(withTemp.notes.startsWith('temp 11.5°C'), 'the note itself is kept');
+  assert.equal(r.tempC, null, 'no note, no temperature');
 }
 
 console.log('all explorer logic tests passed');

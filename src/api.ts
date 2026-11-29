@@ -47,6 +47,9 @@ export const wavExcerpt = async (path: string, startS: number, durS: number, cha
 };
 
 export const readFileBase64 = (path: string) => (isDemo() ? Promise.reject(new Error('demo')) : invoke<string>('read_file_base64', { path }));
+// part of a file: an Echo Meter voice note inside its WAV
+export const readRangeBase64 = (path: string, offset: number, len: number) =>
+  isDemo() ? Promise.reject(new Error('demo')) : invoke<string>('read_range_base64', { path, offset, len });
 
 export type ExportResult = { name: string; ok: boolean; message: string };
 export const exportRecords = (outDir: string, items: ExportItem[]) =>

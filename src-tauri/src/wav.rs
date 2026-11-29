@@ -1,7 +1,8 @@
 //! WAV / Broadcast WAV reading for the explorer:
 //! - `read_info`: format, duration and the recording time a recorder writes into the file
 //!   (`bext` OriginationDate/Time + TimeReference, and the main `iXML` fields), and the
-//!   GUANO text (`guan` chunk: bat detectors such as Wildlife Acoustics' Echo Meter);
+//!   GUANO text (`guan` chunk: bat detectors such as Wildlife Acoustics' Echo Meter) and where
+//!   an Echo Meter voice note sits inside the file (a WAV inside the `wamd` chunk);
 //! - `excerpt_wav`: one channel of a time range as a small 16-bit WAV (for the spectrogram),
 //!   whatever the source bit depth (PCM 8/16/24/32, float 32/64, extensible) or size (RF64);
 //! - `shift_time`: moves the recording time written in a file by whole seconds (to undo a
@@ -35,6 +36,13 @@ pub struct Ixml {
     pub track_names: Vec<String>,
 }
 
+/// A run of bytes inside a file.
+#[derive(Debug, Serialize, serde::Deserialize, Clone, Copy, Default, PartialEq)]
+pub struct ByteSpan {
+    pub offset: u64,
+    pub len: u64,
+}
+
 #[derive(Debug, Serialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WavInfo {
@@ -50,6 +58,8 @@ pub struct WavInfo {
     pub bext: Option<Bext>,
     pub ixml: Option<Ixml>,
     pub guano: Option<String>, // the GUANO text, as written (parsed in guano.ts)
+    /// an Echo Meter voice note: a complete WAV file inside the `wamd` chunk
+    pub embedded_note: Option<ByteSpan>,
     pub error: Option<String>,
 }
 
@@ -64,6 +74,7 @@ struct Layout {
     bext: Option<(u64, Vec<u8>)>, // (file offset of the chunk data, data)
     ixml: Option<(u64, Vec<u8>)>,
     guano: Option<String>,
+    embedded_note: Option<ByteSpan>,
 }
 
 fn rd_u16(b: &[u8], i: usize) -> u16 {
@@ -83,6 +94,13 @@ fn ascii(b: &[u8]) -> String {
     String::from_utf8_lossy(&b[..end]).trim().to_string()
 }
 
+fn chunk_id_at(f: &mut File, pos: u64) -> bool {
+    let mut id = [0u8; 4];
+    f.seek(SeekFrom::Start(pos)).is_ok()
+        && f.read_exact(&mut id).is_ok()
+        && id.iter().all(|c| c.is_ascii_alphanumeric() || *c == b' ' || *c == b'_')
+}
+
 fn layout(f: &mut File) -> Result<Layout, String> {
     let len = f.metadata().map_err(|e| e.to_string())?.len();
     let mut hdr = [0u8; 12];
@@ -94,7 +112,7 @@ fn layout(f: &mut File) -> Result<Layout, String> {
     let mut ds64_data: Option<u64> = None;
     let mut out = Layout {
         format: 0, channels: 0, sample_rate: 0, bits: 0, block_align: 0,
-        data_offset: 0, data_len: 0, bext: None, ixml: None, guano: None,
+        data_offset: 0, data_len: 0, bext: None, ixml: None, guano: None, embedded_note: None,
     };
     let mut pos: u64 = 12;
     let mut have_fmt = false;
@@ -149,6 +167,32 @@ fn layout(f: &mut File) -> Result<Layout, String> {
                 let text = String::from_utf8_lossy(&b).trim_end_matches('\0').to_string();
                 out.guano = Some(text);
             }
+            b"wamd" => {
+                // Wildlife Acoustics metadata: entries [u16 tag][u32 length][value]; tag 0x000d is
+                // the voice note, a whole WAV file. Walked by its headers: the note can be large.
+                let end = body + size.min(len.saturating_sub(body));
+                let mut p = body;
+                while p + 6 <= end {
+                    f.seek(SeekFrom::Start(p)).map_err(|e| e.to_string())?;
+                    let mut h = [0u8; 6];
+                    if f.read_exact(&mut h).is_err() {
+                        break;
+                    }
+                    let tag = rd_u16(&h, 0);
+                    let n = rd_u32(&h, 2) as u64;
+                    if p + 6 + n > end {
+                        break;
+                    }
+                    if tag == 0x000d && n >= 12 {
+                        let mut riff = [0u8; 4];
+                        f.read_exact(&mut riff).map_err(|e| e.to_string())?;
+                        if &riff == b"RIFF" {
+                            out.embedded_note = Some(ByteSpan { offset: p + 6, len: n });
+                        }
+                    }
+                    p += 6 + n;
+                }
+            }
             b"data" => {
                 if size == 0xFFFF_FFFF {
                     size = ds64_data.unwrap_or(len.saturating_sub(body));
@@ -158,7 +202,12 @@ fn layout(f: &mut File) -> Result<Layout, String> {
             }
             _ => {}
         }
-        pos = body + size + (size & 1);
+        pos = body + size;
+        // an odd-sized chunk is followed by a pad byte; some writers (Echo Meter) leave it out:
+        // take the pad only when no chunk name starts right after the chunk
+        if size & 1 == 1 && !chunk_id_at(f, pos) {
+            pos += 1;
+        }
     }
     if !have_fmt {
         return Err("no fmt chunk".into());
@@ -252,6 +301,7 @@ pub fn read_info(path: &Path) -> WavInfo {
             info.bext = l.bext.as_ref().and_then(|(_, b)| parse_bext(b));
             info.ixml = l.ixml.as_ref().map(|(_, b)| parse_ixml(b));
             info.guano = l.guano;
+            info.embedded_note = l.embedded_note;
         }
         Err(e) => info.error = Some(e),
     }
@@ -584,8 +634,62 @@ mod tests {
     }
 
     #[test]
+    fn echo_meter_layout_unpadded_chunks_and_voice_note() {
+        let dir = std::env::temp_dir().join("rfe_wav_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("20240109_232353.wav");
+        make_test_wav(&p, 48000, 0.5);
+        let mut w = std::fs::read(&p).unwrap();
+        // guan with an odd length and NO pad byte, as Echo Meter writes it
+        let text = "GUANO|Version: 1.0\nNote: temp 11.5C";
+        assert_eq!(text.len() % 2, 1);
+        w.extend_from_slice(b"guan");
+        w.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        w.extend_from_slice(text.as_bytes());
+        // wamd: a model entry, then the voice note (a small WAV)
+        let note: Vec<u8> = [b"RIFF".as_slice(), &[4, 0, 0, 0], b"WAVE"].concat();
+        let mut wamd = Vec::new();
+        for (tag, v) in [(0x0001u16, b"Echo Meter Touch 2 Pro".to_vec()), (0x000d, note.clone())] {
+            wamd.extend_from_slice(&tag.to_le_bytes());
+            wamd.extend_from_slice(&(v.len() as u32).to_le_bytes());
+            wamd.extend_from_slice(&v);
+        }
+        let wamd_at = w.len() as u64;
+        w.extend_from_slice(b"wamd");
+        w.extend_from_slice(&(wamd.len() as u32).to_le_bytes());
+        w.extend_from_slice(&wamd);
+        let n = (w.len() - 8) as u32;
+        w[4..8].copy_from_slice(&n.to_le_bytes());
+        std::fs::write(&p, &w).unwrap();
+
+        let info = read_info(&p);
+        assert!(info.error.is_none(), "{:?}", info.error);
+        assert_eq!(info.guano.as_deref(), Some(text));
+        let span = info.embedded_note.expect("voice note found after the unpadded chunk");
+        assert_eq!(span, ByteSpan { offset: wamd_at + 8 + 6 + 22 + 6, len: note.len() as u64 });
+        assert_eq!(&w[span.offset as usize..(span.offset + span.len) as usize], note.as_slice());
+    }
+
+    #[test]
     fn date_shift() {
         assert_eq!(shift_date_time("2026-03-01", "00:30:00", -3600), Some(("2026-02-28".into(), "23:30:00".into())));
         assert_eq!(shift_date_time("2024:12:31", "23:00:00", 3600 * 2), Some(("2025:01:01".into(), "01:00:00".into())));
+    }
+}
+
+#[cfg(test)]
+mod real_file {
+    // A real Echo Meter file, when one is named: RFE_REAL_EMT=<wav> cargo test real_echo_meter -- --ignored
+    #[test]
+    #[ignore]
+    fn real_echo_meter() {
+        let Ok(p) = std::env::var("RFE_REAL_EMT") else { return };
+        let info = super::read_info(std::path::Path::new(&p));
+        assert!(info.error.is_none(), "{:?}", info.error);
+        let s = info.embedded_note.expect("voice note");
+        let b = std::fs::read(&p).unwrap();
+        let out = std::env::var("RFE_REAL_OUT").unwrap();
+        std::fs::write(&out, &b[s.offset as usize..(s.offset + s.len) as usize]).unwrap();
+        println!("REAL guano {} bytes, voice note at {} ({} bytes)", info.guano.map(|g| g.len()).unwrap_or(0), s.offset, s.len);
     }
 }

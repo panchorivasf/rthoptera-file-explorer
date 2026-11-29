@@ -1,6 +1,6 @@
 import 'leaflet/dist/leaflet.css';
 import { openPath } from '@tauri-apps/plugin-opener';
-import { exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, scanFolder, wavExcerpt } from './api';
+import { exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, readRangeBase64, scanFolder, wavExcerpt } from './api';
 import { completeRecords, gapsOf } from './complete';
 import { planExport } from './exportPlan';
 import { LANGS, Lang, applyTranslations, getLang, onLanguageChange, setLanguage, t } from './i18n';
@@ -279,7 +279,7 @@ function renderDock() {
     fillChannels(w);
     void loadWindow();
   } else if (w) fillChannels(w);
-  if (dockShown !== r.id) void renderExtras(r);
+  if (dockShown !== r.id) void renderExtras(r, w);
   else renderExtrasText();
   dockShown = r.id;
 }
@@ -347,7 +347,7 @@ function applyZoom(loadedS: number) {
 $('sel-zoom').addEventListener('change', () => applyZoom(audioWin.loadedS));
 
 let extrasRecord: FieldRecord | null = null;
-async function renderExtras(r: FieldRecord) {
+async function renderExtras(r: FieldRecord, w: WavInfo | null) {
   extrasRecord = r;
   const box = $('extras');
   box.innerHTML = '<div id="extras-note"></div><p><a href="#" id="open-record-dir"></a></p>';
@@ -356,12 +356,14 @@ async function renderExtras(r: FieldRecord) {
     e.preventDefault();
     open(r.dir);
   });
-  if (r.voiceNote) {
+  // the record's voice note, or one an Echo Meter kept inside the WAV
+  const inWav = !r.voiceNote && w?.embeddedNote ? w.embeddedNote : null;
+  if (r.voiceNote || inWav) {
     try {
       const join = (n: string) => r.dir + (r.dir.includes('\\') ? '\\' : '/') + n;
-      const b64 = await readFileBase64(join(r.voiceNote));
+      const b64 = inWav ? await readRangeBase64(w!.path, inWav.offset, inWav.len) : await readFileBase64(join(r.voiceNote!));
       if (extrasRecord !== r) return;
-      const ext = r.voiceNote.split('.').pop() ?? 'm4a';
+      const ext = inWav ? 'wav' : (r.voiceNote!.split('.').pop() ?? 'm4a');
       const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: mimeForExt(ext) }));
       $('extras-note').innerHTML = `<p class="label" data-i18n>Voice note</p><audio controls src="${url}"></audio>`;
       applyTranslations($('extras-note'));

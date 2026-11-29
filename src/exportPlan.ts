@@ -5,12 +5,13 @@
 // everything came from. Originals are never changed; the time-zone fix goes into the copy.
 
 import { issueEnglish } from './pairing';
-import type { Pair } from './types';
+import type { ByteSpan, Pair } from './types';
 
 export const TOOL = 'Rthoptera File Explorer';
 export const VERSION = '0.2.0';
 
-export type ExportFile = { src: string; dstName: string; shiftSecs: number | null };
+// range: only those bytes of src (an Echo Meter voice note inside the WAV)
+export type ExportFile = { src: string; dstName: string; shiftSecs: number | null; range?: ByteSpan };
 export type ExportItem = { name: string; jsonText: string; files: ExportFile[] };
 
 export type ExportOptions = {
@@ -53,6 +54,10 @@ export function planExport(pairs: Pair[], names: Map<string, string>, opt: Expor
     if (r.voiceNote) {
       files.push({ src: join(r.dir, r.voiceNote), dstName: name + '_note' + ext(r.voiceNote), shiftSecs: null });
       fr.voice_note = name + '_note' + ext(r.voiceNote);
+    } else if (p.wav?.embeddedNote) {
+      // an Echo Meter voice note, kept inside its WAV: written out as the record's voice note
+      files.push({ src: p.wav.path, dstName: name + '_note.wav', shiftSecs: null, range: p.wav.embeddedNote });
+      fr.voice_note = name + '_note.wav';
     }
     if (p.wav) {
       fr.sound_sample_rate_hz = fr.sound_sample_rate_hz ?? p.wav.sampleRate;

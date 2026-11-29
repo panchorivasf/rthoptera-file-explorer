@@ -9,6 +9,8 @@ export type Bext = {
   timeReference: number;
 };
 
+export type ByteSpan = { offset: number; len: number };
+
 export type Ixml = {
   project: string | null;
   scene: string | null;
@@ -32,6 +34,7 @@ export type WavInfo = {
   bext: Bext | null;
   ixml: Ixml | null;
   guano: string | null; // GUANO text (bat detectors), parsed in guano.ts
+  embeddedNote?: ByteSpan | null; // an Echo Meter voice note: a WAV inside this file (wamd chunk)
   error: string | null;
 };
 

@@ -78,6 +78,22 @@ export function guanoPosition(g: Guano | null): { lat: number; lon: number } | n
   return { lat, lon };
 }
 
+/**
+ * An air temperature typed into a detector's text note, in °C (one decimal), or null:
+ * "temp 11.5°C", "t11.5C", "tmp: 52 F", "Temp=-2,5c", "temperature 12C". The word (temp, tmp, t,
+ * temperature), then a number (whole or decimal, "." or ","), then C or F; °F is converted.
+ */
+export function tempFromNote(note: string | null | undefined): number | null {
+  if (!note) return null;
+  const m = /(?:^|[^a-z])(?:temp(?:erature)?|tmp|t)\s*[:=]?\s*(-?\d+(?:[.,]\d+)?)\s*(?:°|º|deg)?\s*([cf])(?![a-z])/i.exec(note);
+  if (!m) return null;
+  const v = parseFloat(m[1].replace(',', '.'));
+  if (!isFinite(v)) return null;
+  const c = m[2].toLowerCase() === 'f' ? ((v - 32) * 5) / 9 : v;
+  if (c < -60 || c > 60) return null; // not an air temperature: a misread
+  return Math.round(c * 10) / 10;
+}
+
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
 const offsetText = (min: number) => (min < 0 ? '-' : '+') + pad(Math.floor(Math.abs(min) / 60)) + ':' + pad(Math.abs(min) % 60);
 
@@ -106,6 +122,8 @@ export function recordFromGuano(w: WavInfo): FieldRecord | null {
     ...(auto ? ['species auto ID ' + auto] : []),
   ].filter(Boolean);
   const note = g.get('Note') || '';
+  // older sessions: the temperature was often typed into the note ("temp 11.5°C")
+  const tempC = tempFromNote(note);
   const dir = w.path.replace(/[\\/][^\\/]*$/, '');
   const startLocal = time.local + (time.offsetMin === null ? '' : offsetText(time.offsetMin));
   const raw = {
@@ -115,7 +133,7 @@ export function recordFromGuano(w: WavInfo): FieldRecord | null {
       locality: '',
       date: time.local.slice(0, 10),
       time: time.local.slice(11, 16),
-      temp_c: null,
+      temp_c: tempC,
       latitude: pos ? +pos.lat.toFixed(6) : null,
       longitude: pos ? +pos.lon.toFixed(6) : null,
       elevation_m: elev === null ? null : Math.round(elev),
@@ -129,6 +147,7 @@ export function recordFromGuano(w: WavInfo): FieldRecord | null {
       created_from: 'guano',
       timezone_offset_min: time.offsetMin,
       elevation_source: elev === null ? null : 'gps',
+      temperature_source: tempC === null ? null : 'note', // read from the detector's text note
       notes: [note, '[' + facts.join('; ') + ']'].filter(Boolean).join('\n'),
       recording_start_local: startLocal,
       recording_start_utc: time.utcMs === null ? null : new Date(time.utcMs).toISOString(),
@@ -151,7 +170,7 @@ export function recordFromGuano(w: WavInfo): FieldRecord | null {
     lat: raw.recording_session.latitude,
     lon: raw.recording_session.longitude,
     elevationM: raw.recording_session.elevation_m,
-    tempC: null,
+    tempC,
     species: manual,
     specimenId: '',
     recorder,

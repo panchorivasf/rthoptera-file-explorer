@@ -91,6 +91,8 @@
 <li>If you also used Rthoptera Field during the session (for example in Route mode, or to write notes), its records are <b>paired by time</b> with the detector's files, using the GUANO time.</li>
 <li>Nothing is invented: what GUANO lacks stays empty. The first recording of a session may have no position, if the phone had no GPS fix yet.</li>
 <li>A species identification written by hand on the detector goes into the species; an automatic identification goes into the notes. The value “No ID” is ignored. The whole GUANO text is kept in the exported JSON (<code>field_record.guano</code>).</li>
+<li><b>Voice notes</b> recorded on the Echo Meter are kept inside the WAV file itself, which is why they cannot be found as files. The record panel plays them, and the export writes them out next to the recording as <code>&lt;name&gt;_note.wav</code>, like Field's own voice notes.</li>
+<li><b>Temperature in the note.</b> A temperature typed into the detector's note — <code>temp 11.5°C</code>, <code>t11.5C</code>, <code>tmp 52F</code> — becomes the record's temperature, converted to °C (source: <code>note</code>). The note itself is kept.</li>
 <li>The <code>.kml</code> file that Echo Meter exports is not needed: everything it holds is already in the WAV files.</li>
 </ul>
 
