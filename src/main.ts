@@ -29,7 +29,14 @@ const state = {
   filter: 'all' as 'all' | 'issues',
   format: loadFormat(),
 };
-const WINDOW_S = 60; // audio loaded per step, for the spectrogram
+// audio loaded per step, for the spectrogram: 60 s, or fewer seconds at high sample rates so a
+// step stays near 12 million samples (31 s at 384 kHz: a whole Echo Meter file)
+const WINDOW_S = 60;
+const WINDOW_SAMPLES = 12_000_000;
+const windowS = () => {
+  const rate = state.wavs.get(audioWin.path)?.sampleRate || 48000;
+  return Math.min(WINDOW_S, Math.max(5, Math.floor(WINDOW_SAMPLES / rate)));
+};
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) =>
@@ -319,7 +326,7 @@ async function loadWindow() {
   ($('btn-stop') as HTMLButtonElement).disabled = true;
   $('spec-status').textContent = t('Loading…');
   try {
-    const ex = await wavExcerpt(audioWin.path, audioWin.start, WINDOW_S, audioWin.channel);
+    const ex = await wavExcerpt(audioWin.path, audioWin.start, windowS(), audioWin.channel);
     if (seq !== loadSeq) return;
     audioWin.fileDur = ex.fileDurS;
     audioWin.loadedS = ex.durS;
@@ -398,11 +405,11 @@ $('sel-channel').addEventListener('change', (e) => {
   void loadWindow();
 });
 $('btn-prev').addEventListener('click', () => {
-  audioWin.start = Math.max(0, audioWin.start - WINDOW_S);
+  audioWin.start = Math.max(0, audioWin.start - windowS());
   void loadWindow();
 });
 $('btn-next').addEventListener('click', () => {
-  audioWin.start = Math.min(Math.max(0, audioWin.fileDur - 1), audioWin.start + WINDOW_S);
+  audioWin.start = Math.min(Math.max(0, audioWin.fileDur - 1), audioWin.start + windowS());
   void loadWindow();
 });
 

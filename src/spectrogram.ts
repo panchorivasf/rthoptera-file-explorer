@@ -845,14 +845,78 @@ export async function decodeAudioBase64(
   const binary = atob(b64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  // A plain PCM WAV (the excerpts the native side writes) is read here at its own sample rate:
+  // decodeAudioData resamples to the audio device's rate (often 48 kHz), which would cut a
+  // 384 kHz bat recording off at 24 kHz.
+  const own = mimeHint === "audio/wav" ? pcmWavToBuffer(bytes) : null;
+  if (own) return own;
   const blob = new Blob([bytes], { type: mimeHint });
   const arr = await blob.arrayBuffer();
+  // otherwise decode at the file's own rate when it can be read from the header
+  const rate = mimeHint === "audio/wav" ? wavRate(bytes) : 0;
+  if (rate) {
+    try {
+      const ctx = new AudioContext({ sampleRate: rate });
+      try {
+        return await ctx.decodeAudioData(arr.slice(0));
+      } finally {
+        void ctx.close();
+      }
+    } catch {
+      /* this engine cannot run at that rate: the default below */
+    }
+  }
   const ctx = new AudioContext();
   try {
     return await ctx.decodeAudioData(arr.slice(0));
   } finally {
     void ctx.close();
   }
+}
+
+// the chunks of a RIFF/WAVE file: fmt (format code, channels, rate, bits) and the data span
+function wavChunks(b: Uint8Array) {
+  if (b.length < 12) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const id = (o: number) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  if (id(0) !== "RIFF" || id(8) !== "WAVE") return null;
+  let fmt: { format: number; channels: number; rate: number; bits: number } | null = null;
+  let pos = 12;
+  while (pos + 8 <= b.length) {
+    const size = dv.getUint32(pos + 4, true);
+    if (id(pos) === "fmt " && size >= 16) {
+      fmt = { format: dv.getUint16(pos + 8, true), channels: dv.getUint16(pos + 10, true), rate: dv.getUint32(pos + 12, true), bits: dv.getUint16(pos + 22, true) };
+    } else if (id(pos) === "data" && fmt) {
+      return { fmt, dv, start: pos + 8, len: Math.min(size, b.length - pos - 8) };
+    }
+    pos += 8 + size + (size & 1);
+  }
+  return null;
+}
+
+function wavRate(b: Uint8Array): number {
+  return wavChunks(b)?.fmt.rate ?? 0;
+}
+
+/** 16-bit PCM WAV -> AudioBuffer at the file's own rate; null when it is another format or the
+ * engine refuses the rate (the AudioBuffer range is 3–768 kHz in Chromium, less in some). */
+export function pcmWavToBuffer(b: Uint8Array): AudioBuffer | null {
+  const c = wavChunks(b);
+  if (!c || c.fmt.format !== 1 || c.fmt.bits !== 16 || !c.fmt.channels || !c.fmt.rate) return null;
+  const nch = c.fmt.channels;
+  const frames = Math.floor(c.len / (2 * nch));
+  if (!frames) return null;
+  let buf: AudioBuffer;
+  try {
+    buf = new AudioBuffer({ length: frames, numberOfChannels: nch, sampleRate: c.fmt.rate });
+  } catch {
+    return null;
+  }
+  for (let ch = 0; ch < nch; ch++) {
+    const out = buf.getChannelData(ch);
+    for (let i = 0, o = c.start + ch * 2; i < frames; i++, o += 2 * nch) out[i] = c.dv.getInt16(o, true) / 32768;
+  }
+  return buf;
 }
 
 export function mimeForExt(ext: string): string {
