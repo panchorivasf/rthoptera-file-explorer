@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -18,7 +18,7 @@ const { parseRecord, naiveMs, takeNumber } = req('./records.js');
 const { pairAll, tzHours, issueEnglish } = req('./pairing.js');
 const texts = (p) => p.issues.map(issueEnglish);
 const { nameFor, uniqueNames, DEFAULT_FORMAT } = req('./naming.js');
-const { planExport } = req('./exportPlan.js');
+const { planExport, sampleFormat } = req('./exportPlan.js');
 
 // --- a record as Rthoptera Field writes it (from a real one, Logger mode)
 const rec = (name, startLocal, extra = {}, dir = 'D:\\in\\' + name, siblings = []) => ({
@@ -106,12 +106,17 @@ assert.deepEqual(ia.files, [{ src: 'D:\\card\\MixPre-017.WAV', dstName: 'USA_Laf
 const ja = JSON.parse(ia.jsonText);
 assert.equal(ja.field_record.sound_file, 'USA_Lafayette-IN_20261128_221356.wav');
 assert.equal(ja.field_record.recorder_file, 'MixPre-017.WAV');
+assert.equal(ja.field_record.sound_bit_depth, 24, 'bit depth from the WAV header');
+assert.equal(ja.field_record.sound_sample_format, 'pcm');
+assert.equal(ja.field_record.sound_channels, 2);
 assert.equal(ja.field_record.ingest.recorder_time_zone_off_h, 3);
 assert.equal(ja.field_record.ingest.wav_time_corrected_h, -3);
 assert.deepEqual(ja.field_record.ingest.issues, ['recorder time zone off by +3 h'], 'issues exported in English');
 assert.equal(ja.recording_session.locality, 'Lafayette, IN', 'the record itself is unchanged');
 const iphone = items.find((i) => i.name === 'USA_Lafayette-IN_20261128_230000');
 assert.equal(iphone.files[0].shiftSecs, null, 'a phone WAV is never shifted');
+assert.equal(sampleFormat(3), 'float', '32-bit float (ZOOM F3)');
+assert.equal(sampleFormat(0), null);
 const none = planExport(pairs, names, { includeWithoutAudio: true, fixTimeZone: false }, 'x');
 assert.equal(none.length, 4);
 assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').files[0].shiftSecs, null, 'no fix when switched off');
@@ -184,6 +189,70 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   // no network: nothing filled, every lookup reported
   const off = await completeRecords([bare('G', 1, 2)], { place: true, elevation: true, weather: true }, async () => { throw new Error('offline'); }, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
   assert.deepEqual(off[0], { id: 'D:/in/G/G.json', filled: [], failed: ['elevation', 'place', 'weather'] });
+}
+
+// --- GUANO (bat detectors: Wildlife Acoustics Echo Meter), from a real Echo Meter Touch 2 Pro file
+{
+  const { parseGuano, guanoTime, guanoPosition, recordFromGuano } = req('./guano.js');
+  const text = [
+    'GUANO|Version: 1.0', 'Firmware Version: App 2.8.5', 'Length: 30.00', 'Loc Position: -33.47643 -70.93716',
+    'Loc Elevation: 757.83055', 'Make: Wildlife Acoustics', 'Model: Echo Meter Touch 2 Pro',
+    'Original Filename: 20220107_222042.wav', 'Samplerate: 256000', 'Serial: E2A04580', 'Species Auto ID: ',
+    'Species Manual ID: ', 'Timestamp: 2022-01-07 22:20:42-0300', 'Note: ', 'WA|Echo Meter|Auto ID: ',
+    'WA|Song Meter|Audio settings: [{"prefix":"x","rate":"256000"}]',
+  ].join('\n');
+  const g = parseGuano(text);
+  assert.equal(g.get('Model'), 'Echo Meter Touch 2 Pro');
+  assert.equal(g.get('WA|Song Meter|Audio settings'), '[{"prefix":"x","rate":"256000"}]', 'a value with ":" inside is kept whole');
+  assert.equal(parseGuano('not guano: x'), null);
+  const tm = guanoTime(g);
+  assert.equal(tm.local, '2022-01-07T22:20:42');
+  assert.equal(tm.offsetMin, -180);
+  assert.equal(new Date(tm.utcMs).toISOString(), '2022-01-08T01:20:42.000Z');
+  assert.equal(guanoTime(parseGuano('GUANO|Version: 1.0\nTimestamp: 2022-01-07T22:20:42.5Z')).offsetMin, 0);
+  assert.equal(guanoTime(parseGuano('GUANO|Version: 1.0\nTimestamp: 2022-01-07T22:20:42+05:30')).offsetMin, 330);
+  assert.equal(guanoTime(parseGuano('GUANO|Version: 1.0\nTimestamp: 2022-01-07 22:20:42')).offsetMin, null, 'no offset: zone unknown');
+  assert.deepEqual(guanoPosition(g), { lat: -33.47643, lon: -70.93716 });
+  assert.equal(guanoPosition(parseGuano('GUANO|Version: 1.0\nLoc Position: 0 0')), null, 'no fix');
+
+  const emt = (name, extra = {}) => ({ ...wav('E:/EMT/' + name, null, null), name, format: 1, channels: 1, sampleRate: 256000, bits: 16, durationS: 30, guano: text, ...extra });
+  const w1 = emt('20220107_222042.wav');
+  const r = recordFromGuano(w1);
+  assert.equal(r.recorder, 'Wildlife Acoustics Echo Meter Touch 2 Pro');
+  assert.equal(r.lat, -33.47643);
+  assert.equal(r.elevationM, 758);
+  assert.equal(r.startLocal, '2022-01-07T22:20:42-03:00');
+  assert.equal(r.tzOffsetMin, -180);
+  assert.equal(r.date, '2022-01-07');
+  assert.equal(r.recorderFile, '20220107_222042.wav');
+  assert.equal(r.raw.field_record.recording_start_utc, '2022-01-08T01:20:42.000Z');
+  assert.equal(r.raw.field_record.guano.Serial, 'E2A04580', 'all the GUANO kept');
+  assert.equal(recordFromGuano(emt('x.wav', { guano: null })), null);
+  assert.ok(!recordFromGuano(emt('n.wav', { guano: text.replace('Species Auto ID: ', 'Species Auto ID: No ID') })).notes.includes('auto ID'), '"No ID" is no species');
+  assert.ok(recordFromGuano(emt('m.wav', { guano: text.replace('Species Auto ID: ', 'Species Auto ID: EPTFUS') })).notes.includes('species auto ID EPTFUS'));
+
+  // a GUANO WAV no Field record claims becomes a record of its own; the time comes from GUANO
+  const own = (w) => (w.guano ? recordFromGuano(w) : null);
+  const plain = { ...wav('E:/EMT/other.wav', null, null), name: 'other.wav' };
+  const res = pairAll([], [w1, plain], undefined, own);
+  assert.equal(res.pairs.length, 1);
+  assert.equal(res.pairs[0].how, 'own');
+  assert.deepEqual(texts(res.pairs[0]), [], 'nothing to check: the record is the WAV');
+  assert.deepEqual(res.orphans.map((w) => w.name), ['other.wav'], 'a WAV with no metadata stays unpaired');
+  // a Field record made at that moment (Route mode, notes) takes the WAV by time instead
+  const fieldRec = parseRecord(rec('CHL_LoPrado_20220107_2220', '2022-01-07T22:20:40'));
+  const res2 = pairAll([fieldRec], [w1], undefined, own);
+  assert.equal(res2.pairs.length, 1);
+  assert.equal(res2.pairs[0].how, 'time', 'GUANO time pairs with a Field record');
+  // exported like any record: Field's layout, the WAV's format, how it was paired
+  const ex = planExport(res.pairs, new Map([[res.pairs[0].record.id, 'EMT_1']]), { includeWithoutAudio: false, fixTimeZone: true }, 'now');
+  const j = JSON.parse(ex[0].jsonText);
+  assert.equal(j.format, 'rthoptera-recording-metadata');
+  assert.equal(j.recording_session.latitude, -33.47643);
+  assert.equal(j.field_record.ingest.pairing, 'own');
+  assert.equal(j.field_record.sound_bit_depth, 16);
+  assert.equal(j.field_record.sound_sample_rate_hz, 256000);
+  assert.deepEqual(ex[0].files, [{ src: 'E:/EMT/20220107_222042.wav', dstName: 'EMT_1.wav', shiftSecs: null }]);
 }
 
 console.log('all explorer logic tests passed');

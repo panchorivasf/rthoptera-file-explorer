@@ -21,6 +21,13 @@ export type ExportOptions = {
 const join = (dir: string, name: string) => dir.replace(/[\\/]+$/, '') + (dir.includes('\\') ? '\\' : '/') + name;
 const ext = (n: string) => (/\.[^.]+$/.exec(n)?.[0] ?? '').toLowerCase();
 
+// WAV format code (WAVE_FORMAT_EXTENSIBLE already resolved by the reader) → a plain name
+export function sampleFormat(code: number): string | null {
+  if (code === 1) return 'pcm';
+  if (code === 3) return 'float';
+  return code ? 'format ' + code : null;
+}
+
 export function planExport(pairs: Pair[], names: Map<string, string>, opt: ExportOptions, nowIso: string): ExportItem[] {
   const items: ExportItem[] = [];
   for (const p of pairs) {
@@ -50,6 +57,10 @@ export function planExport(pairs: Pair[], names: Map<string, string>, opt: Expor
     if (p.wav) {
       fr.sound_sample_rate_hz = fr.sound_sample_rate_hz ?? p.wav.sampleRate;
       fr.sound_duration_s = fr.sound_duration_s ?? Math.round(p.wav.durationS * 100) / 100;
+      // the format as the WAV header states it (the file is the truth, not the record)
+      fr.sound_bit_depth = p.wav.bits || null;
+      fr.sound_sample_format = sampleFormat(p.wav.format);
+      fr.sound_channels = p.wav.channels || null;
     }
     fr.ingest = {
       tool: TOOL,
@@ -57,7 +68,7 @@ export function planExport(pairs: Pair[], names: Map<string, string>, opt: Expor
       exported_utc: nowIso,
       record_name_before: r.name,
       source_wav: p.wav?.path ?? null,
-      pairing: p.how, // phone | name | time | none
+      pairing: p.how, // phone | name | time | own (GUANO) | none
       wav_minus_record_s: p.deltaS === null ? null : Math.round(p.deltaS * 10) / 10,
       recorder_time_zone_off_h: p.tzShiftH || 0,
       wav_time_corrected_h: shift ? shift / 3600 : 0, // how far the copy's recording time was moved

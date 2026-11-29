@@ -7,6 +7,7 @@ import { LANGS, Lang, applyTranslations, getLang, onLanguageChange, setLanguage,
 import { createMap, pinState } from './mapView';
 import { DEFAULT_FORMAT, NameFormat, NameToken, TOKEN_LABEL, loadFormat, nameFor, saveFormat, uniqueNames } from './naming';
 import { DEFAULT_OPTIONS, Issue, pairAll, wavNaiveMs } from './pairing';
+import { recordFromGuano } from './guano';
 import { parseRecord } from './records';
 import { createSpectrogram, decodeAudioBase64, mimeForExt } from './spectrogram';
 import type { FieldRecord, Pair, WavInfo } from './types';
@@ -16,6 +17,9 @@ const state = {
   fieldRoots: [] as string[],
   audioRoots: [] as string[],
   records: new Map<string, FieldRecord>(),
+  // records made from WAVs' own GUANO metadata, by WAV path (kept, so what "Complete missing
+  // data" adds to them survives the next pairing); null: the WAV has none
+  ownRecords: new Map<string, FieldRecord | null>(),
   wavs: new Map<string, WavInfo>(),
   pairs: [] as Pair[],
   orphans: [] as WavInfo[],
@@ -71,7 +75,7 @@ function issueText(i: Issue): string {
       return t('same file name, but recorded at another time');
   }
 }
-const howText = (p: Pair) => ({ phone: t('phone recording'), name: t('by file name'), time: t('by time'), none: '' })[p.how];
+const howText = (p: Pair) => ({ phone: t('phone recording'), name: t('by file name'), time: t('by time'), own: t('own metadata (GUANO)'), none: '' })[p.how];
 
 const map = createMap($('map'), (id) => select(id, false));
 const spec = createSpectrogram($('spectrogram') as HTMLCanvasElement, $('spec-status'), $('waveform') as HTMLCanvasElement, $('timeaxis') as HTMLCanvasElement);
@@ -116,13 +120,17 @@ async function addFolder(kind: 'field' | 'audio') {
 
 function repair(fit: boolean) {
   const records = [...state.records.values()].sort((a, b) => (a.startNaiveMs ?? 0) - (b.startNaiveMs ?? 0));
-  const res = pairAll(records, [...state.wavs.values()], DEFAULT_OPTIONS);
+  const own = (w: WavInfo) => {
+    if (!state.ownRecords.has(w.path)) state.ownRecords.set(w.path, w.guano ? recordFromGuano(w) : null);
+    return state.ownRecords.get(w.path) ?? null;
+  };
+  const res = pairAll(records, [...state.wavs.values()], DEFAULT_OPTIONS, own);
   state.pairs = res.pairs;
   state.orphans = res.orphans;
   state.tzGuessH = res.tzGuessH;
   state.names = uniqueNames(state.format, state.pairs);
   map.setPairs(state.pairs, fit);
-  if (state.selected && !state.records.has(state.selected)) state.selected = null;
+  if (state.selected && !state.pairs.some((p) => p.record.id === state.selected)) state.selected = null;
   renderAll();
   ($('btn-export') as HTMLButtonElement).disabled = !state.pairs.length;
   ($('btn-complete') as HTMLButtonElement).disabled = !state.pairs.length;
@@ -246,7 +254,7 @@ function renderDock() {
   const cloud = typeof fr.cloud_cover_pct === 'number' ? t('{n} % cloud cover', { n: fr.cloud_cover_pct }) : '';
   const weather = [fr.weather, cloud].filter(Boolean).join(' · ');
   $('dock-facts').innerHTML =
-    fact(t('Recorded (phone)'), esc(wallClock(r.startNaiveMs)) + (r.tzOffsetMin !== null ? ` <span class="muted">UTC${signed(r.tzOffsetMin / 60)}</span>` : '')) +
+    fact(p.how === 'own' ? t('Recorded') : t('Recorded (phone)'), esc(wallClock(r.startNaiveMs)) + (r.tzOffsetMin !== null ? ` <span class="muted">UTC${signed(r.tzOffsetMin / 60)}</span>` : '')) +
     fact(t('Place'), place ? esc(place) + lu('country', 'locality', 'country_iso3') : '') +
     fact(t('Position'), coords ? esc(coords) + lu('elevation_m') : '') +
     fact(t('Weather'), weather ? esc(weather) + lu('weather', 'cloud_cover_pct') : '') +
@@ -256,8 +264,8 @@ function renderDock() {
     fact(t('Recorder file'), esc(r.recorderFile ?? '')) +
     (w
       ? fact(t('Audio'), `${esc(w.name)}<br><span class="muted">${num(w.sampleRate / 1000, w.sampleRate % 1000 ? 1 : 0)} kHz · ${w.bits}-bit${w.format === 3 ? ' float' : ''} · ${w.channels} ch · ${fmtS(w.durationS)}</span>`) +
-        fact(t('WAV time'), esc(wallClock(wavNaiveMs(w))) + (p.deltaS !== null && p.how !== 'phone' ? ` <span class="muted">(${esc(t('{d} from the phone', { d: (p.deltaS >= 0 ? '+' : '') + fmtS(p.deltaS) }))})</span>` : '')) +
-        fact(t('Paired'), esc({ phone: t('phone recording'), name: t('by the recorder file name'), time: t('by time'), none: '' }[p.how])) +
+        fact(t('WAV time'), esc(wallClock(wavNaiveMs(w))) + (p.deltaS !== null && p.how !== 'phone' && p.how !== 'own' ? ` <span class="muted">(${esc(t('{d} from the phone', { d: (p.deltaS >= 0 ? '+' : '') + fmtS(p.deltaS) }))})</span>` : '')) +
+        fact(t('Paired'), esc({ phone: t('phone recording'), name: t('by the recorder file name'), time: t('by time'), own: t("no Field record: from the WAV's own metadata (GUANO)"), none: '' }[p.how])) +
         fact(t('Take'), esc([w.ixml?.project, w.ixml?.scene, w.ixml?.take].filter(Boolean).join(' / ')))
       : '') +
     fact(t('Notes'), esc(r.notes).replace(/\n/g, '<br>'));
@@ -580,6 +588,7 @@ $('btn-audio').addEventListener('click', () => void addFolder('audio').catch((e)
 $('btn-clear').addEventListener('click', () => {
   Object.assign(state, { fieldRoots: [], audioRoots: [], pairs: [], orphans: [], tzGuessH: 0, selected: null });
   state.records.clear();
+  state.ownRecords.clear();
   state.wavs.clear();
   repair(false);
   status('Cleared. Open a folder of Rthoptera Field records.');

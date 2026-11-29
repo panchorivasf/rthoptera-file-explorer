@@ -165,6 +165,9 @@ const es: D = {
   "place": "lugar",
   "cloud cover": "nubosidad",
   "weather": "tiempo",
+  "own metadata (GUANO)": "metadatos propios (GUANO)",
+  "Recorded": "Grabado",
+  "no Field record: from the WAV's own metadata (GUANO)": "sin registro de Field: de los metadatos del propio WAV (GUANO)",
 };
 
 const it: D = {
@@ -329,6 +332,9 @@ const it: D = {
   "place": "luogo",
   "cloud cover": "copertura nuvolosa",
   "weather": "meteo",
+  "own metadata (GUANO)": "metadati propri (GUANO)",
+  "Recorded": "Registrato",
+  "no Field record: from the WAV's own metadata (GUANO)": "nessun record di Field: dai metadati del WAV stesso (GUANO)",
 };
 
 const pt: D = {
@@ -493,6 +499,9 @@ const pt: D = {
   "place": "local",
   "cloud cover": "nebulosidade",
   "weather": "tempo",
+  "own metadata (GUANO)": "metadados próprios (GUANO)",
+  "Recorded": "Gravado",
+  "no Field record: from the WAV's own metadata (GUANO)": "sem registro do Field: dos metadados do próprio WAV (GUANO)",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };

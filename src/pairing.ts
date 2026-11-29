@@ -5,6 +5,7 @@
 // OriginationDate/Time). A difference of a whole number of hours (within a few minutes) is
 // a time-zone mismatch between the recorder and the phone; what is left over is clock error.
 
+import { guanoTime, parseGuano } from './guano';
 import { naiveMs } from './records';
 import type { FieldRecord, Pair, WavInfo } from './types';
 
@@ -17,11 +18,12 @@ export type PairOptions = {
 
 export const DEFAULT_OPTIONS: PairOptions = { toleranceS: 300, tzSlackS: 180 };
 
-/** The WAV's recording time as wall-clock ms (read as if UTC), from bext; null if absent. */
+/** The WAV's recording time as wall-clock ms (read as if UTC), from bext, else from GUANO
+ * (bat detectors); null if absent. */
 export function wavNaiveMs(w: WavInfo): number | null {
   const b = w.bext;
-  if (!b || !b.originationDate || !b.originationTime) return null;
-  return naiveMs(b.originationDate.trim() + 'T' + b.originationTime.trim());
+  if (b && b.originationDate && b.originationTime) return naiveMs(b.originationDate.trim() + 'T' + b.originationTime.trim());
+  return guanoTime(parseGuano(w.guano))?.naiveMs ?? null;
 }
 
 /** Whole hours in `deltaS` if it is that close to them (|h| ≤ 14), else 0. */
@@ -67,8 +69,9 @@ function describe(p: Pair, opt: PairOptions) {
     issues.push(r.recorderFile ? { code: 'audio-not-found', value: r.recorderFile } : { code: 'no-audio' });
   } else {
     if (p.wav.error) issues.push({ code: 'wav-error', value: p.wav.error });
-    // a phone recording is paired through its record folder: it needs no recording time inside
-    if (p.how === 'phone') {
+    // a phone recording is paired through its record folder, and a record made from the WAV's
+    // own metadata is the WAV: nothing to compare
+    if (p.how === 'phone' || p.how === 'own') {
       /* nothing to compare */
     } else if (p.deltaS === null) issues.push({ code: 'no-bext' });
     else {
@@ -91,7 +94,14 @@ function measure(record: FieldRecord, wav: WavInfo, how: Pair['how'], opt: PairO
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0;
 const lastPart = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
-export function pairAll(records: FieldRecord[], wavs: WavInfo[], opt: PairOptions = DEFAULT_OPTIONS): { pairs: Pair[]; orphans: WavInfo[]; tzGuessH: number } {
+// own(w): the record made from a WAV's own metadata (GUANO), for a WAV no Field record claims;
+// null when it has none. Given by the caller, which keeps those records between pairings.
+export function pairAll(
+  records: FieldRecord[],
+  wavs: WavInfo[],
+  opt: PairOptions = DEFAULT_OPTIONS,
+  own: (w: WavInfo) => FieldRecord | null = () => null,
+): { pairs: Pair[]; orphans: WavInfo[]; tzGuessH: number } {
   const used = new Set<string>();
   const pairs = new Map<string, Pair>();
 
@@ -149,7 +159,16 @@ export function pairAll(records: FieldRecord[], wavs: WavInfo[], opt: PairOption
   const out: Pair[] = records.map(
     (r) => pairs.get(r.id) ?? { record: r, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] },
   );
+  // 4. what is left: a WAV that carries its own metadata becomes a record of its own
+  const orphans: WavInfo[] = [];
+  for (const w of recorderWavs) {
+    if (used.has(w.path)) continue;
+    const r = own(w);
+    if (r) out.push({ record: r, wav: w, how: 'own', deltaS: null, tzShiftH: 0, residualS: null, issues: [] });
+    else orphans.push(w);
+  }
+  // in time order (a stable sort: records of the same time keep their order)
+  out.sort((a, b) => (a.record.startNaiveMs ?? 0) - (b.record.startNaiveMs ?? 0));
   for (const p of out) describe(p, opt);
-  const orphans = recorderWavs.filter((w) => !used.has(w.path));
   return { pairs: out, orphans, tzGuessH };
 }

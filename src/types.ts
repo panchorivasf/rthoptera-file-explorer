@@ -31,6 +31,7 @@ export type WavInfo = {
   durationS: number;
   bext: Bext | null;
   ixml: Ixml | null;
+  guano: string | null; // GUANO text (bat detectors), parsed in guano.ts
   error: string | null;
 };
 
@@ -74,7 +75,8 @@ export type FieldRecord = {
   siblings: string[];
 };
 
-export type PairHow = 'phone' | 'name' | 'time' | 'none';
+// own: a WAV with no Field record, its record made from its own GUANO metadata
+export type PairHow = 'phone' | 'name' | 'time' | 'own' | 'none';
 
 export type Pair = {
   record: FieldRecord;

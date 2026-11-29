@@ -1,6 +1,7 @@
 //! WAV / Broadcast WAV reading for the explorer:
 //! - `read_info`: format, duration and the recording time a recorder writes into the file
-//!   (`bext` OriginationDate/Time + TimeReference, and the main `iXML` fields);
+//!   (`bext` OriginationDate/Time + TimeReference, and the main `iXML` fields), and the
+//!   GUANO text (`guan` chunk: bat detectors such as Wildlife Acoustics' Echo Meter);
 //! - `excerpt_wav`: one channel of a time range as a small 16-bit WAV (for the spectrogram),
 //!   whatever the source bit depth (PCM 8/16/24/32, float 32/64, extensible) or size (RF64);
 //! - `shift_time`: moves the recording time written in a file by whole seconds (to undo a
@@ -48,6 +49,7 @@ pub struct WavInfo {
     pub duration_s: f64,
     pub bext: Option<Bext>,
     pub ixml: Option<Ixml>,
+    pub guano: Option<String>, // the GUANO text, as written (parsed in guano.ts)
     pub error: Option<String>,
 }
 
@@ -61,6 +63,7 @@ struct Layout {
     data_len: u64,
     bext: Option<(u64, Vec<u8>)>, // (file offset of the chunk data, data)
     ixml: Option<(u64, Vec<u8>)>,
+    guano: Option<String>,
 }
 
 fn rd_u16(b: &[u8], i: usize) -> u16 {
@@ -91,7 +94,7 @@ fn layout(f: &mut File) -> Result<Layout, String> {
     let mut ds64_data: Option<u64> = None;
     let mut out = Layout {
         format: 0, channels: 0, sample_rate: 0, bits: 0, block_align: 0,
-        data_offset: 0, data_len: 0, bext: None, ixml: None,
+        data_offset: 0, data_len: 0, bext: None, ixml: None, guano: None,
     };
     let mut pos: u64 = 12;
     let mut have_fmt = false;
@@ -138,6 +141,13 @@ fn layout(f: &mut File) -> Result<Layout, String> {
                 let mut b = vec![0u8; size.min(4 << 20) as usize];
                 f.read_exact(&mut b).map_err(|e| e.to_string())?;
                 out.ixml = Some((body, b));
+            }
+            b"guan" => {
+                // GUANO: UTF-8 "key: value" lines (it usually comes after the audio)
+                let mut b = vec![0u8; size.min(1 << 20) as usize];
+                f.read_exact(&mut b).map_err(|e| e.to_string())?;
+                let text = String::from_utf8_lossy(&b).trim_end_matches('\0').to_string();
+                out.guano = Some(text);
             }
             b"data" => {
                 if size == 0xFFFF_FFFF {
@@ -241,6 +251,7 @@ pub fn read_info(path: &Path) -> WavInfo {
             }
             info.bext = l.bext.as_ref().and_then(|(_, b)| parse_bext(b));
             info.ixml = l.ixml.as_ref().map(|(_, b)| parse_ixml(b));
+            info.guano = l.guano;
         }
         Err(e) => info.error = Some(e),
     }
@@ -545,6 +556,31 @@ mod tests {
         assert_eq!((b2.origination_date.as_str(), b2.origination_time.as_str()), ("2026-11-29", "01:13:56"));
         assert_eq!(b2.time_reference, 3600 * 48000); // 22:00 + 3 h = 01:00 next day
         assert!((after.duration_s - 2.0).abs() < 1e-6); // audio untouched
+    }
+
+    #[test]
+    fn guano_after_the_audio() {
+        let dir = std::env::temp_dir().join("rfe_wav_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("20220107_222042.wav");
+        make_test_wav(&p, 48000, 0.5);
+        // a guan chunk after data, odd length (padded), as an Echo Meter writes it
+        let text = "GUANO|Version: 1.0\nTimestamp: 2022-01-07 22:20:42-0300\nLoc Position: -33.47643 -70.93716";
+        let mut w = std::fs::read(&p).unwrap();
+        w.extend_from_slice(b"guan");
+        w.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        w.extend_from_slice(text.as_bytes());
+        if text.len() % 2 == 1 {
+            w.push(0);
+        }
+        let n = (w.len() - 8) as u32;
+        w[4..8].copy_from_slice(&n.to_le_bytes());
+        std::fs::write(&p, w).unwrap();
+
+        let info = read_info(&p);
+        assert!(info.error.is_none(), "{:?}", info.error);
+        assert_eq!(info.guano.as_deref(), Some(text));
+        assert!((info.duration_s - 0.5).abs() < 1e-6, "the audio length is unchanged");
     }
 
     #[test]
