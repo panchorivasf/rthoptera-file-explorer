@@ -1,0 +1,155 @@
+<h1 class="first" id="c1">1. Introduction</h1>
+<p><b>Rthoptera File Explorer</b> is a desktop application for the step between the field and the analysis. It brings together the metadata recorded with <b>Rthoptera Field</b> on the phone (place, time, temperature, species, specimen, notes) and the audio files of an <b>external recorder</b> such as a Sound Devices MixPre, checks them, and prepares them for <b>Rthoptera Desk</b>.</p>
+
+<h2 id="s1-1">1.1 What it does</h2>
+<ul>
+<li>Opens a folder of Rthoptera Field records — record folders or the <code>.zip</code> files Field shares — and one or more folders of recorder audio.</li>
+<li><b>Pairs</b> every record with its WAV file: by the recorder's file name that Field saved for the take, or by time.</li>
+<li>Shows the records on a <b>map</b> and each recording as a <b>spectrogram</b> with its waveform, to listen to it and check it.</li>
+<li>Flags what needs attention: a recorder set to the wrong <b>time zone</b>, a drifting clock, missing audio, files without a record.</li>
+<li><b>Exports</b> one folder per record, named the way you choose, with the WAV's time stamp corrected when needed — ready for Rthoptera Desk.</li>
+</ul>
+<div class="note"><b>Your originals are never changed.</b> The application only reads the recorder's files and the Field records. Everything it changes (names, time stamps) goes into the copies it writes when exporting.</div>
+
+<h2 id="s1-2">1.2 Where it fits</h2>
+<table>
+<tr><th>Step</th><th>Tool</th><th>Result</th></tr>
+<tr><td>Record the sound</td><td>External recorder (e.g. MixPre)</td><td>WAV files on the recorder's card</td></tr>
+<tr><td>Record the metadata of each take</td><td>Rthoptera Field (External recorder: Logger or Control)</td><td>One record per take (JSON), with the recorder's file name</td></tr>
+<tr><td>Pair, check, name, correct</td><td>Rthoptera File Explorer</td><td>One folder per record: metadata + audio</td></tr>
+<tr><td>Analyse</td><td>Rthoptera Desk</td><td>Measurements, figures, reports</td></tr>
+</table>
+
+<h2 id="s1-3">1.3 Languages</h2>
+<p>The interface is available in English, Spanish, Italian and Portuguese: choose the language with the 🌐 selector at the top right. The choice is remembered. Whatever the language, the files the application writes (JSON fields and their values) are always in English, so they read the same everywhere — as in Rthoptera Desk.</p>
+
+<h1 id="c2">2. Installation</h1>
+<p>On Windows, run the installer <code>Rthoptera File Explorer_0.1.0_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles.</p>
+<p>To run it from the source code: install Node.js 20 or newer, Rust and the Tauri 2 prerequisites; then, in the project folder, <code>npm install</code> and <code>npm run tauri dev</code>.</p>
+<div class="note"><b>Trying it without your data.</b> The project includes a sample session (<code>node scripts/make-sample.mjs</code> writes <code>sample/field</code> and <code>sample/card</code>): open the first with <b>Open Field folder</b> and add the second with <b>Add recorder audio</b>.</div>
+
+<h1 id="c3">3. The recommended workflow</h1>
+<h2 id="s3-1">3.1 Before going out</h2>
+<ol>
+<li><b>Recorder time zone and clock.</b> Set the recorder's time zone in its own menu (it cannot be set over Bluetooth). Then, in Rthoptera Field → <b>External recorder</b>, connect and tap <b>Set the recorder clock to the phone time</b>.</li>
+<li><b>Tracks.</b> Arm the tracks you need (for example Track 1 for one microphone, Track 2 for a copy at lower gain). Keep the recorder's limiters on.</li>
+<li><b>File names.</b> Leave the recorder's own numbering (e.g. <code>MixPre-017.WAV</code>): meaningful names are given later, when exporting.</li>
+</ol>
+<h2 id="s3-2">3.2 In the field</h2>
+<p>In Rthoptera Field → <b>External recorder</b>, connect to the recorder and choose <b>Logger</b> (record with the recorder's buttons; the phone can be locked) or <b>Control from the phone</b> (REC/STOP and levels on the phone). Fill in the <b>Take details</b> (microphone, species, specimen, notes) before a series of takes. Each take gets a record with its time, pre-roll included, the place and the recorder's file name.</p>
+<h2 id="s3-3">3.3 Back at base</h2>
+<ol>
+<li>Copy the recorder's card to the computer, e.g. <code>D:\Trip\2026-11-20\card</code>. Keep it as a copy: nothing in it is changed later.</li>
+<li>Send the Field records to the computer, e.g. into <code>D:\Trip\2026-11-20\field</code>: in Rthoptera Field → Saved Places, share each record (<b>Share all (zip)</b>) by AirDrop, Files, cable or e-mail.</li>
+</ol>
+<h2 id="s3-4">3.4 In Rthoptera File Explorer</h2>
+<p>Open the Field folder and add the copy of the card (chapter 5); check the list, the map and the recordings (chapters 6–8); choose the names (chapter 9); export (chapter 10).</p>
+<h2 id="s3-5">3.5 In Rthoptera Desk</h2>
+<p>Open the export folder. Each record folder has the same layout as a record made with the phone's own microphone in Rthoptera Field, so Desk reads both the same way: metadata from the JSON, audio from the WAV named in it.</p>
+
+<h1 id="c4">4. A tour of the window</h1>
+<figure><img src="shots/main_en.png"><figcaption>The main window with a session loaded: records on the left, the map, the selected record on the right and its audio at the bottom.</figcaption></figure>
+<table class="plain">
+<tr><td><b>Top bar</b></td><td><b>Open Field folder</b>, <b>Add recorder audio</b>, <b>Names…</b>, <b>Export for Rthoptera Desk…</b>, <b>Clear</b> and the language selector. Under them, a status line says what was just done.</td></tr>
+<tr><td><b>Record list</b> (left)</td><td>The folders opened, a summary (records, with audio, needing attention, the recorder's clock offset), the filter <b>All / Needing attention</b>, and one line per record: time, state, pairing, export name, place and species, audio file and any problem. At the bottom, the WAV files that belong to no record.</td></tr>
+<tr><td><b>Map</b> (centre)</td><td>One pin per record: <span style="color:#3f8a4e">green</span> paired, <span style="color:#c0802a">orange</span> paired but to be checked, <span style="color:#b0473a">red</span> no audio. Click a pin to select the record. The button at the top right switches between map and satellite.</td></tr>
+<tr><td><b>Record panel</b> (right)</td><td>The selected record: export name, warnings, time, place, position, temperature, species, recorder, audio format, the time written in the WAV, how it was paired, the take, the notes, the voice note and a link to the record's folder.</td></tr>
+<tr><td><b>Audio bar</b> (bottom)</td><td>Play/pause, stop, speed, channel, time shown; the spectrogram, the waveform of the whole section and the time axis (chapter 8).</td></tr>
+</table>
+
+<h1 id="c5">5. Opening data</h1>
+<h2 id="s5-1">5.1 Rthoptera Field records</h2>
+<p><b>Open Field folder</b> reads a folder and its subfolders and finds every Rthoptera Field record (a <code>.json</code> file with the Field format), whatever the folder layout. If it finds <code>.zip</code> files — the way Field shares records — it offers to unpack them into folders next to them; the zips are kept.</p>
+<h2 id="s5-2">5.2 Recorder audio</h2>
+<p><b>Add recorder audio</b> reads a folder (e.g. the copy of the card) and its subfolders and lists every WAV file with its format, duration and the recording time the recorder wrote inside it (the <code>bext</code> and <code>iXML</code> blocks of Broadcast WAV files). Files hidden by macOS on SD cards (<code>._…</code>) are ignored.</p>
+<h2 id="s5-3">5.3 Several folders</h2>
+<p>Both buttons can be used several times (several days, several cards); the records and files are added to those already loaded and everything is paired again. <b>Clear</b> starts over. Click a folder's name in the list to open it in the file explorer.</p>
+
+<h1 id="c6">6. How records and audio files are paired</h1>
+<h2 id="s6-1">6.1 Pairing order</h2>
+<ol>
+<li><b>Phone recording</b>: a record made with the phone's microphone keeps the WAV in its own folder.</li>
+<li><b>By file name</b>: a record made with the External recorder module carries the recorder's file name (<code>recorder_file</code>). If several files have that name — the recorder's counter can repeat after a reset — the one closest in time is chosen.</li>
+<li><b>By time</b>: the other records (for example a Mark made with the recorder disconnected) are paired with the recording that started closest to them, within 5 minutes, once the recorder's time-zone offset seen on the pairs by name has been taken into account.</li>
+</ol>
+<p>Times are compared as clock times: the record's start as written by Field (local time of the phone, pre-roll included) and the recording time written by the recorder in the WAV.</p>
+<h2 id="s6-2">6.2 States and messages</h2>
+<table>
+<tr><th>Message</th><th>Meaning</th><th>What to do</th></tr>
+<tr><td>recorder time zone off by +N h</td><td>The recorder's clock was N hours away from the phone's: its time zone was set wrongly.</td><td>Nothing for this session: the export corrects the copies (chapter 7). For next time, set the recorder's time zone.</td></tr>
+<tr><td>clocks differ by N s</td><td>After the whole hours, the clocks still differ by more than 10 s.</td><td>Set the recorder clock again from Rthoptera Field.</td></tr>
+<tr><td>audio … not found</td><td>The record names a recorder file that is not in the folders opened.</td><td>Add the folder that has it (another card, another day).</td></tr>
+<tr><td>no audio</td><td>No file could be paired with the record.</td><td>Add the audio, or export it as metadata only.</td></tr>
+<tr><td>the WAV has no recording time (bext)</td><td>The recorder wrote no time into the file: it can only be paired by its name.</td><td>Check that it is the right file.</td></tr>
+<tr><td>same file name, but recorded at another time</td><td>A file with the right name exists, but recorded at another moment.</td><td>Probably a file from another day: add the right folder.</td></tr>
+<tr><td>no position</td><td>The record has no coordinates (it is not on the map).</td><td>Add them in Rthoptera Field (Saved Places → Review).</td></tr>
+</table>
+
+<h1 id="c7">7. Time zones and recorder clocks</h1>
+<p>A recorder writes the date and time of each recording into the WAV file, using its own clock and its own time-zone setting. If the time zone was wrong — for example GMT−2 when you were in GMT−5 — every file says it was recorded exactly some hours away from the real time. Rthoptera File Explorer recognizes this when the difference between the WAV and the Field record is a whole number of hours (within 3 minutes), and shows it in the list, in the summary and as a banner in the record panel.</p>
+<p>When exporting with <b>Correct the recording time inside the WAV copies…</b> on (the default), the copies get their date, time and <i>time reference</i> (samples since midnight) moved by those hours, in the <code>bext</code> block and in the matching <code>iXML</code> fields. The audio itself is not touched, and the original file is never changed.</p>
+<div class="warn">A difference that is <b>not</b> close to whole hours is not corrected: it means a clock that was set wrongly or drifted, and is shown as “clocks differ by N s”.</div>
+
+<h1 id="c8">8. Listening and the spectrogram</h1>
+<p>The audio bar at the bottom of the window shows the selected record's recording:</p>
+<ul>
+<li><b>Spectrogram</b>, from 0 Hz to half the sample rate (frequencies on the right), and below it the <b>waveform</b> of the whole section loaded, with the <b>time axis</b> in seconds from the start of the file (minutes:seconds after one minute).</li>
+<li><b>▶ / ⏸</b> play or pause, <b>■</b> stops; the speed (0.25× to 2×) slows down high-pitched songs. Click or drag on the waveform to move the playhead.</li>
+<li><b>Channel</b>: one track of a multitrack file (with the names the recorder gave them), or all mixed.</li>
+<li><b>Time shown</b>: <i>All</i> shows the whole section; 30, 10, 5 or 2 s zoom in and follow the playhead.</li>
+<li>Long files are loaded 60 s at a time: <b>◀ ▶</b> move to the earlier or later part.</li>
+</ul>
+
+<h1 id="c9">9. Names</h1>
+<p><b>Names…</b> sets how the exported records are named. Each record is exported as a folder in which the JSON, the WAV, the photo and the voice note all carry the same name.</p>
+<figure class="narrow"><img src="shots/names_en.png"><figcaption>The Names dialog: the labels in use with their order, the labels that can be added, the separator and examples from the session.</figcaption></figure>
+<table>
+<tr><th>Label</th><th>From</th><th>Example</th></tr>
+<tr><td>Country code</td><td>the record (ISO 3166-1, 3 letters)</td><td><code>CHL</code></td></tr>
+<tr><td>Locality</td><td>the record</td><td><code>Contulmo-Biobio</code></td></tr>
+<tr><td>Date, Time</td><td>start of the recording, phone's local time (seconds optional)</td><td><code>20261120</code>, <code>211405</code></td></tr>
+<tr><td>Temperature</td><td>the record; one decimal, “m” for minus</td><td><code>14.5C</code>, <code>m3.0C</code></td></tr>
+<tr><td>Species, Specimen ID</td><td>the record's take details</td><td><code>Gryllus-sp</code>, <code>CON-021</code></td></tr>
+<tr><td>Take number</td><td>the recorder (take, or the digits of its file name)</td><td><code>021</code></td></tr>
+<tr><td>Recorder file name</td><td>the original name, without extension</td><td><code>MixPre-021</code></td></tr>
+<tr><td>Own text</td><td>what you type</td><td><code>Project-A</code></td></tr>
+</table>
+<p>Accents are removed and spaces and symbols become “-”, so names work on every system. Labels without a value are left out; names longer than 80 characters are cut; two records with the same name get “-2”, “-3”… The choice is remembered.</p>
+
+<h1 id="c10">10. Export for Rthoptera Desk</h1>
+<figure class="narrow"><img src="shots/export_en.png"><figcaption>The export dialog: summary, options, and the button to choose the destination.</figcaption></figure>
+<p><b>Export for Rthoptera Desk…</b> → <b>Choose folder and export</b> copies every record into its own folder in the chosen destination:</p>
+<pre><code>CHL_Contulmo-Biobio_20261120_211405/
+    CHL_Contulmo-Biobio_20261120_211405.json      metadata
+    CHL_Contulmo-Biobio_20261120_211405.wav       the recording (time stamp corrected if needed)
+    CHL_Contulmo-Biobio_20261120_211405.jpg       map image, if any
+    CHL_Contulmo-Biobio_20261120_211405_note.m4a  voice note, if any</code></pre>
+<ul>
+<li><b>Options</b>: correct the time inside the WAV copies (on by default); also export records without audio (metadata only).</li>
+<li>A record folder that already exists in the destination is <b>skipped</b>, never overwritten: exporting again adds only what is new.</li>
+<li>The result lists every record exported, and any that could not be.</li>
+</ul>
+<p>The JSON is the record as Rthoptera Field wrote it, with these changes: <code>sound_file</code> names the exported WAV, <code>recorder_file</code> keeps the recorder's original name, the map image and voice note get their new names, and an <code>ingest</code> block records the process (appendix).</p>
+
+<h1 id="c11">11. Troubleshooting</h1>
+<table class="plain">
+<tr><td>No records are found</td><td>The folder has no Rthoptera Field <code>.json</code>; if it has <code>.zip</code> files, accept unpacking them.</td></tr>
+<tr><td>Every record says “time zone off”</td><td>The recorder's time zone was wrong during the whole session: export with the correction on, and set the time zone on the recorder.</td></tr>
+<tr><td>A record is paired with the wrong file</td><td>Probably several cards or days with the same file names: open only the folders of the session, or check the time shown in the record panel.</td></tr>
+<tr><td>No spectrogram</td><td>The file could not be read (the record panel shows the error), or the record has no audio.</td></tr>
+<tr><td>The map is grey</td><td>The map tiles need an internet connection; everything else works without it.</td></tr>
+</table>
+
+<h1 id="c12">12. Appendix: the <code>ingest</code> block</h1>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>tool</code>, <code>version</code></td><td>Rthoptera File Explorer and its version</td></tr>
+<tr><td><code>exported_utc</code></td><td>when the export was made (UTC)</td></tr>
+<tr><td><code>record_name_before</code></td><td>the record's name in Rthoptera Field</td></tr>
+<tr><td><code>source_wav</code></td><td>the path of the original WAV</td></tr>
+<tr><td><code>pairing</code></td><td><code>phone</code>, <code>name</code>, <code>time</code> or <code>none</code></td></tr>
+<tr><td><code>wav_minus_record_s</code></td><td>time in the WAV minus the record's start (s)</td></tr>
+<tr><td><code>recorder_time_zone_off_h</code></td><td>whole hours of time-zone offset found</td></tr>
+<tr><td><code>wav_time_corrected_h</code></td><td>hours the copy's recording time was moved (0 if not)</td></tr>
+<tr><td><code>issues</code></td><td>the messages of chapter 6, in English</td></tr>
+</table>

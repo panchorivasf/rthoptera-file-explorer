@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <!-- Development only: the audio bar with a synthetic sound, to check its layout and
+       drawing in a browser (npm run dev → http://localhost:1420/spec-preview.html). -->
+  <head>
+    <meta charset="UTF-8" />
+    <title>Audio bar preview</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <style>
+      body { overflow: hidden; }
+      #app { justify-content: flex-end; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <section class="audio-bar" id="audio-bar">
+        <div class="audio-side">
+          <p class="audio-title">synthetic.wav</p>
+          <span class="spec-status" id="spec-status"></span>
+        </div>
+        <div class="audio-canvases">
+          <div class="spec-box"><canvas id="spectrogram"></canvas></div>
+          <div class="wave-box"><canvas id="waveform"></canvas></div>
+          <div class="axis-box"><canvas id="timeaxis"></canvas></div>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/specPreview.ts"></script>
+  </body>
+</html>

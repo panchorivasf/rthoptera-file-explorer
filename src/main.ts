@@ -1,0 +1,546 @@
+import 'leaflet/dist/leaflet.css';
+import { openPath } from '@tauri-apps/plugin-opener';
+import { exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, scanFolder, wavExcerpt } from './api';
+import { planExport } from './exportPlan';
+import { LANGS, Lang, applyTranslations, getLang, onLanguageChange, setLanguage, t } from './i18n';
+import { createMap, pinState } from './mapView';
+import { DEFAULT_FORMAT, NameFormat, NameToken, TOKEN_LABEL, loadFormat, nameFor, saveFormat, uniqueNames } from './naming';
+import { DEFAULT_OPTIONS, Issue, pairAll, wavNaiveMs } from './pairing';
+import { parseRecord } from './records';
+import { createSpectrogram, decodeAudioBase64, mimeForExt } from './spectrogram';
+import type { FieldRecord, Pair, WavInfo } from './types';
+
+// ---------------------------------------------------------------- state
+const state = {
+  fieldRoots: [] as string[],
+  audioRoots: [] as string[],
+  records: new Map<string, FieldRecord>(),
+  wavs: new Map<string, WavInfo>(),
+  pairs: [] as Pair[],
+  orphans: [] as WavInfo[],
+  tzGuessH: 0,
+  names: new Map<string, string>(),
+  selected: null as string | null,
+  filter: 'all' as 'all' | 'issues',
+  format: loadFormat(),
+};
+const WINDOW_S = 60; // audio loaded per step, for the spectrogram
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+let lastStatus: { key: string; vars?: Record<string, string | number> } = { key: '' };
+/** status line: an English key (translated, and again when the language changes) */
+const status = (key: string, vars?: Record<string, string | number>) => {
+  lastStatus = { key, vars };
+  $('status').textContent = key ? t(key, vars) : '';
+};
+const num = (v: number, d = 1) => v.toLocaleString(getLang(), { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtS = (s: number) => (Math.abs(s) >= 3600 ? num(s / 3600, 2) + ' h' : Math.abs(s) >= 60 ? num(s / 60) + ' min' : num(s) + ' s');
+const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+const pad = (n: number) => (n < 10 ? '0' : '') + n;
+const wallClock = (ms: number | null) => {
+  if (ms === null) return '—';
+  const d = new Date(ms);
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+};
+const dirOf = (p: string) => p.replace(/[\\/][^\\/]*$/, '');
+const open = (p: string) => {
+  if (isTauri()) void openPath(p);
+};
+
+/** an issue, in the interface language */
+function issueText(i: Issue): string {
+  switch (i.code) {
+    case 'no-position':
+      return t('no position');
+    case 'no-audio':
+      return t('no audio');
+    case 'audio-not-found':
+      return t('audio {file} not found', { file: String(i.value) });
+    case 'wav-error':
+      return t('WAV: {error}', { error: String(i.value) });
+    case 'no-bext':
+      return t('the WAV has no recording time (bext)');
+    case 'time-zone':
+      return t('recorder time zone off by {h} h', { h: signed(i.value as number) });
+    case 'clock':
+      return t('clocks differ by {s} s', { s: signed(i.value as number) });
+    case 'name-other-time':
+      return t('same file name, but recorded at another time');
+  }
+}
+const howText = (p: Pair) => ({ phone: t('phone recording'), name: t('by file name'), time: t('by time'), none: '' })[p.how];
+
+const map = createMap($('map'), (id) => select(id, false));
+const spec = createSpectrogram($('spectrogram') as HTMLCanvasElement, $('spec-status'), $('waveform') as HTMLCanvasElement, $('timeaxis') as HTMLCanvasElement);
+
+// ---------------------------------------------------------------- loading
+async function addFolder(kind: 'field' | 'audio') {
+  if (!isTauri() && !isDemo()) return status('Run inside the desktop app (npm run tauri dev).');
+  const last = kind === 'field' ? state.fieldRoots.at(-1) : state.audioRoots.at(-1);
+  const path = await pickFolder(kind === 'field' ? t('Folder with Rthoptera Field records') : t('Folder with the recorder’s audio (e.g. a copy of the MixPre card)'), last ?? null);
+  if (!path) return;
+  status('Reading {path}…', { path });
+  let scan = await scanFolder(path);
+  // Field shares each record as a .zip: offer to unpack those not unpacked yet
+  const packed = scan.zips.filter((z) => !scan.records.some((r) => r.dir === z.replace(/\.zip$/i, '')));
+  if (packed.length && confirm(t('{n} .zip file(s) found (Rthoptera Field shares records as zips). Unpack them into folders next to them? The zips are kept.', { n: packed.length }))) {
+    status('Unpacking {n} zip file(s)…', { n: packed.length });
+    await extractZips(packed);
+    scan = await scanFolder(path);
+  }
+  let nRec = 0;
+  for (const f of scan.records) {
+    const r = parseRecord(f);
+    if (r && !state.records.has(r.id)) {
+      state.records.set(r.id, r);
+      nRec++;
+    }
+  }
+  let nWav = 0;
+  for (const w of scan.wavs) {
+    if (!state.wavs.has(w.path)) {
+      state.wavs.set(w.path, w);
+      nWav++;
+    }
+  }
+  const shown = scan.root || path;
+  (kind === 'field' ? state.fieldRoots : state.audioRoots).push(shown);
+  repair(true);
+  const counts = { path: shown, r: nRec, w: nWav };
+  if (kind === 'field' && !nRec) status('{path}: {r} record(s) and {w} WAV file(s) added. No Rthoptera Field records found there.', counts);
+  else status('{path}: {r} record(s) and {w} WAV file(s) added.', counts);
+}
+
+function repair(fit: boolean) {
+  const records = [...state.records.values()].sort((a, b) => (a.startNaiveMs ?? 0) - (b.startNaiveMs ?? 0));
+  const res = pairAll(records, [...state.wavs.values()], DEFAULT_OPTIONS);
+  state.pairs = res.pairs;
+  state.orphans = res.orphans;
+  state.tzGuessH = res.tzGuessH;
+  state.names = uniqueNames(state.format, state.pairs);
+  map.setPairs(state.pairs, fit);
+  if (state.selected && !state.records.has(state.selected)) state.selected = null;
+  renderAll();
+  ($('btn-export') as HTMLButtonElement).disabled = !state.pairs.length;
+}
+
+function renderAll() {
+  renderSources();
+  renderList();
+  renderDock();
+}
+
+// ---------------------------------------------------------------- list
+function renderSources() {
+  const line = (label: string, roots: string[]) =>
+    roots.length ? `<p><b>${esc(label)}</b> ${roots.map((r) => `<a href="#" data-open="${esc(r)}">${esc(r)}</a>`).join(', ')}</p>` : '';
+  $('sources').innerHTML = line(t('Field:'), state.fieldRoots) + line(t('Audio:'), state.audioRoots);
+  const nPaired = state.pairs.filter((p) => p.wav).length;
+  const nIssues = state.pairs.filter((p) => p.issues.length).length;
+  $('summary').textContent = state.pairs.length
+    ? t('{n} records · {a} with audio · {i} needing attention', { n: state.pairs.length, a: nPaired, i: nIssues }) +
+      (state.tzGuessH ? ' · ' + t('recorder clock {h} h from the phone', { h: signed(state.tzGuessH) }) : '')
+    : '';
+}
+
+function badge(p: Pair) {
+  const s = pinState(p);
+  const how = howText(p);
+  return `<span class="badge ${s}">${esc(s === 'none' ? t('no audio') : s === 'issue' ? t('check') : t('paired'))}</span>${how ? `<span class="how">${esc(how)}</span>` : ''}`;
+}
+
+function renderList() {
+  const shown = state.pairs.filter((p) => state.filter === 'all' || p.issues.length);
+  $('list').innerHTML = shown
+    .map((p) => {
+      const r = p.record;
+      return `<li data-id="${esc(r.id)}" class="${r.id === state.selected ? 'sel' : ''}">
+        <div class="li-top"><span class="li-time">${esc(wallClock(r.startNaiveMs))}</span>${badge(p)}</div>
+        <div class="li-name">${esc(state.names.get(r.id))}</div>
+        <div class="li-sub">${esc([r.locality, r.species].filter(Boolean).join(' · '))}</div>
+        <div class="li-sub">${p.wav ? '♪ ' + esc(p.wav.name) : ''}${p.issues.length ? ' <span class="warn">' + esc(p.issues.map(issueText).join('; ')) + '</span>' : ''}</div>
+      </li>`;
+    })
+    .join('');
+  const ob = $('orphans-box') as HTMLDetailsElement;
+  ob.hidden = !state.orphans.length;
+  $('orphans-title').textContent = t('{n} WAV file(s) with no Field record', { n: state.orphans.length });
+  $('orphans').innerHTML = state.orphans
+    .map((w) => {
+      const tm = wavNaiveMs(w);
+      return `<li title="${esc(w.path)}">${esc(w.name)} <span class="muted">${tm === null ? esc(t('no time')) : esc(wallClock(tm))} · ${fmtS(w.durationS)}</span></li>`;
+    })
+    .join('');
+}
+
+$('list').addEventListener('click', (e) => {
+  const li = (e.target as HTMLElement).closest('li[data-id]') as HTMLElement | null;
+  if (li) select(li.dataset.id!, true);
+});
+$('sources').addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest('a[data-open]') as HTMLElement | null;
+  if (a) {
+    e.preventDefault();
+    open(a.dataset.open!);
+  }
+});
+document.querySelectorAll<HTMLInputElement>('input[name=filter]').forEach((el) =>
+  el.addEventListener('change', () => {
+    state.filter = el.value as 'all' | 'issues';
+    renderList();
+  }),
+);
+
+// ---------------------------------------------------------------- selection / dock
+let audioWin = { start: 0, fileDur: 0, path: '', channel: 0, loadedS: 0 };
+let loadSeq = 0;
+let dockShown: string | null = null; // the record whose audio is loaded
+
+function select(id: string, pan: boolean) {
+  state.selected = id;
+  map.select(id, pan);
+  renderList();
+  renderDock();
+  document.querySelector('#list li.sel')?.scrollIntoView({ block: 'nearest' });
+}
+
+function fact(label: string, value: string) {
+  return value ? `<dt>${esc(label)}</dt><dd>${value}</dd>` : '';
+}
+
+function renderDock() {
+  const p = state.pairs.find((x) => x.record.id === state.selected);
+  $('dock-empty').hidden = !!p;
+  $('dock-body').hidden = !p;
+  if (!p) {
+    if (dockShown !== null) spec.stop();
+    dockShown = null;
+    showAudio(null);
+    return;
+  }
+  const r = p.record;
+  const w = p.wav;
+  $('dock-kicker').textContent = r.name + (r.mode === 'phone' ? ' · ' + t('phone recording') : '');
+  $('dock-title').textContent = state.names.get(r.id) ?? r.name;
+
+  let issues = '';
+  if (p.tzShiftH && w) {
+    issues += `<div class="banner warn-banner"><b>${esc(t('Recorder time zone off by {h} h.', { h: signed(p.tzShiftH) }))}</b>
+      ${esc(t('The WAV says it was recorded at {wav}, the phone says {phone}.', { wav: wallClock(wavNaiveMs(w)), phone: wallClock(r.startNaiveMs) }))}
+      ${esc(t("On export, the copy's recording time (bext / iXML) is moved by {h} h to match; the original file is not changed.", { h: signed(-p.tzShiftH) }))}</div>`;
+  }
+  const other = p.issues.filter((i) => i.code !== 'time-zone');
+  if (other.length) issues += `<div class="banner">${other.map((i) => esc(issueText(i))).join('<br>')}</div>`;
+  $('dock-issues').innerHTML = issues;
+
+  const place = [r.locality, r.country].filter(Boolean).join(', ');
+  const coords = r.lat !== null && r.lon !== null ? r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + (r.elevationM !== null ? ' · ' + r.elevationM + ' m' : '') : '';
+  $('dock-facts').innerHTML =
+    fact(t('Recorded (phone)'), esc(wallClock(r.startNaiveMs)) + (r.tzOffsetMin !== null ? ` <span class="muted">UTC${signed(r.tzOffsetMin / 60)}</span>` : '')) +
+    fact(t('Place'), esc(place)) +
+    fact(t('Position'), esc(coords)) +
+    fact(t('Temperature'), r.tempC !== null ? esc(num(r.tempC) + ' °C') : '') +
+    fact(t('Species'), esc([r.species, r.specimenId].filter(Boolean).join(' · '))) +
+    fact(t('Recorder'), esc([r.recorder, r.microphone].filter(Boolean).join(' · '))) +
+    fact(t('Recorder file'), esc(r.recorderFile ?? '')) +
+    (w
+      ? fact(t('Audio'), `${esc(w.name)}<br><span class="muted">${num(w.sampleRate / 1000, w.sampleRate % 1000 ? 1 : 0)} kHz · ${w.bits}-bit${w.format === 3 ? ' float' : ''} · ${w.channels} ch · ${fmtS(w.durationS)}</span>`) +
+        fact(t('WAV time'), esc(wallClock(wavNaiveMs(w))) + (p.deltaS !== null && p.how !== 'phone' ? ` <span class="muted">(${esc(t('{d} from the phone', { d: (p.deltaS >= 0 ? '+' : '') + fmtS(p.deltaS) }))})</span>` : '')) +
+        fact(t('Paired'), esc({ phone: t('phone recording'), name: t('by the recorder file name'), time: t('by time'), none: '' }[p.how])) +
+        fact(t('Take'), esc([w.ixml?.project, w.ixml?.scene, w.ixml?.take].filter(Boolean).join(' / ')))
+      : '') +
+    fact(t('Notes'), esc(r.notes).replace(/\n/g, '<br>'));
+
+  // audio (the bar under the map): reloaded only when another record is chosen
+  showAudio(w);
+  if (w && dockShown !== r.id) {
+    spec.stop();
+    syncPlay();
+    audioWin = { start: 0, fileDur: w.durationS, path: w.path, channel: 0, loadedS: 0 };
+    fillChannels(w);
+    void loadWindow();
+  } else if (w) fillChannels(w);
+  if (dockShown !== r.id) void renderExtras(r);
+  else renderExtrasText();
+  dockShown = r.id;
+}
+
+function fillChannels(w: WavInfo) {
+  const sel = $('sel-channel') as HTMLSelectElement;
+  const names = w.ixml?.trackNames ?? [];
+  sel.innerHTML =
+    (w.channels > 1 ? `<option value="-1">${esc(t('All channels (mix)'))}</option>` : '') +
+    Array.from({ length: w.channels }, (_, i) => `<option value="${i}">${esc(names[i] || t('Channel {n}', { n: i + 1 }))}</option>`).join('');
+  sel.value = String(audioWin.channel);
+}
+
+function showAudio(w: WavInfo | null) {
+  $('audio-bar').classList.toggle('empty', !w);
+  $('audio-title').textContent = w ? w.name : state.selected ? t('No audio for this record') : t('No record selected');
+  $('audio-title').title = w?.path ?? '';
+  $('audio-placeholder').textContent = w ? '' : state.selected ? t('This record has no audio.') : t('Select a record with audio to see its spectrogram.');
+  if (!w) {
+    loadSeq++; // drop any excerpt still loading
+    $('window-label').textContent = '';
+    $('spec-status').textContent = '';
+    ($('sel-channel') as HTMLSelectElement).innerHTML = '';
+    for (const id of ['btn-play', 'btn-stop', 'btn-prev', 'btn-next']) ($(id) as HTMLButtonElement).disabled = true;
+  } else windowLabel();
+}
+
+let loaded: { startS: number; durS: number; fileDurS: number } | null = null;
+function windowLabel() {
+  if (!loaded) return;
+  $('window-label').textContent = t('{a} – {b} of {c}', { a: fmtS(loaded.startS), b: fmtS(loaded.startS + loaded.durS), c: fmtS(loaded.fileDurS) });
+}
+
+async function loadWindow() {
+  const seq = ++loadSeq;
+  ($('btn-play') as HTMLButtonElement).disabled = true;
+  ($('btn-stop') as HTMLButtonElement).disabled = true;
+  $('spec-status').textContent = t('Loading…');
+  try {
+    const ex = await wavExcerpt(audioWin.path, audioWin.start, WINDOW_S, audioWin.channel);
+    if (seq !== loadSeq) return;
+    audioWin.fileDur = ex.fileDurS;
+    audioWin.loadedS = ex.durS;
+    const buf = await decodeAudioBase64(ex.b64, 'audio/wav');
+    if (seq !== loadSeq) return;
+    spec.setTimeOffset(ex.startS);
+    spec.setBuffer(buf);
+    applyZoom(buf.duration);
+    loaded = ex;
+    windowLabel();
+    ($('btn-prev') as HTMLButtonElement).disabled = ex.startS <= 0;
+    ($('btn-next') as HTMLButtonElement).disabled = ex.startS + ex.durS >= ex.fileDurS - 0.01;
+    ($('btn-play') as HTMLButtonElement).disabled = false;
+    ($('btn-stop') as HTMLButtonElement).disabled = false;
+  } catch (e) {
+    if (seq === loadSeq) $('spec-status').textContent = t('Could not read the audio: {e}', { e: String(e) });
+  }
+}
+
+// time shown in the spectrogram: the whole loaded section, or a zoomed window that follows playback
+function applyZoom(loadedS: number) {
+  const z = parseFloat(($('sel-zoom') as HTMLSelectElement).value);
+  spec.setViewDuration(z > 0 ? Math.min(z, loadedS) : loadedS);
+}
+$('sel-zoom').addEventListener('change', () => applyZoom(audioWin.loadedS));
+
+let extrasRecord: FieldRecord | null = null;
+async function renderExtras(r: FieldRecord) {
+  extrasRecord = r;
+  const box = $('extras');
+  box.innerHTML = '<div id="extras-note"></div><p><a href="#" id="open-record-dir"></a></p>';
+  renderExtrasText();
+  $('open-record-dir').addEventListener('click', (e) => {
+    e.preventDefault();
+    open(r.dir);
+  });
+  if (r.voiceNote) {
+    try {
+      const join = (n: string) => r.dir + (r.dir.includes('\\') ? '\\' : '/') + n;
+      const b64 = await readFileBase64(join(r.voiceNote));
+      if (extrasRecord !== r) return;
+      const ext = r.voiceNote.split('.').pop() ?? 'm4a';
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: mimeForExt(ext) }));
+      $('extras-note').innerHTML = `<p class="label" data-i18n>Voice note</p><audio controls src="${url}"></audio>`;
+      applyTranslations($('extras-note'));
+    } catch {
+      /* not readable */
+    }
+  }
+}
+function renderExtrasText() {
+  const a = document.getElementById('open-record-dir');
+  if (a) a.textContent = t("Open the record's folder");
+  const note = document.getElementById('extras-note');
+  if (note) applyTranslations(note);
+}
+
+function syncPlay() {
+  $('btn-play').textContent = spec.isPlaying() ? '⏸' : '▶';
+  if (spec.isPlaying()) requestAnimationFrame(syncPlay);
+}
+$('btn-play').addEventListener('click', async () => {
+  if (spec.isPlaying()) spec.pause();
+  else await spec.play();
+  syncPlay();
+});
+$('btn-stop').addEventListener('click', () => {
+  spec.stop();
+  syncPlay();
+});
+$('sel-rate').addEventListener('change', (e) => spec.setPlaybackRate(parseFloat((e.target as HTMLSelectElement).value)));
+$('sel-channel').addEventListener('change', (e) => {
+  audioWin.channel = parseInt((e.target as HTMLSelectElement).value, 10);
+  void loadWindow();
+});
+$('btn-prev').addEventListener('click', () => {
+  audioWin.start = Math.max(0, audioWin.start - WINDOW_S);
+  void loadWindow();
+});
+$('btn-next').addEventListener('click', () => {
+  audioWin.start = Math.min(Math.max(0, audioWin.fileDur - 1), audioWin.start + WINDOW_S);
+  void loadWindow();
+});
+
+// ---------------------------------------------------------------- names dialog
+function renderNames() {
+  const f = state.format;
+  $('tokens').innerHTML = f.tokens
+    .map(
+      (tok, i) => `<li><span>${esc(t(TOKEN_LABEL[tok]))}</span>
+      <button type="button" data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} title="${esc(t('Move up'))}">▲</button>
+      <button type="button" data-mv="${i}:1" ${i === f.tokens.length - 1 ? 'disabled' : ''} title="${esc(t('Move down'))}">▼</button>
+      <button type="button" data-rm="${i}" class="rm" title="${esc(t('Remove'))}">✕</button></li>`,
+    )
+    .join('');
+  const unused = (Object.keys(TOKEN_LABEL) as NameToken[]).filter((tok) => !f.tokens.includes(tok));
+  $('token-add').innerHTML = unused.map((tok) => `<button type="button" class="chip" data-add="${tok}">+ ${esc(t(TOKEN_LABEL[tok]))}</button>`).join('');
+  const text = $('token-text') as HTMLInputElement;
+  text.hidden = !f.tokens.includes('text');
+  text.value = f.text;
+  document.querySelectorAll<HTMLInputElement>('input[name=sep]').forEach((el) => (el.checked = el.value === f.separator));
+  ($('time-seconds') as HTMLInputElement).checked = f.timeSeconds;
+  const ex = state.pairs.slice(0, 4).map((p) => nameFor(f, p) || t('(empty: the record keeps its name)'));
+  $('name-examples').innerHTML = (ex.length ? ex : [t('(open a Field folder to see examples)')]).map((n) => `<li><code>${esc(n)}</code></li>`).join('');
+}
+
+function setFormat(f: NameFormat) {
+  state.format = f;
+  saveFormat(f);
+  state.names = uniqueNames(f, state.pairs);
+  renderNames();
+  renderList();
+  if (state.selected) $('dock-title').textContent = state.names.get(state.selected) ?? '';
+}
+
+$('btn-names').addEventListener('click', () => {
+  renderNames();
+  ($('names-dialog') as HTMLDialogElement).showModal();
+});
+$('names-dialog').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
+  if (!b) return;
+  const f = { ...state.format, tokens: [...state.format.tokens] };
+  if (b.dataset.mv) {
+    const [i, d] = b.dataset.mv.split(':').map(Number);
+    [f.tokens[i], f.tokens[i + d]] = [f.tokens[i + d], f.tokens[i]];
+  } else if (b.dataset.rm) f.tokens.splice(Number(b.dataset.rm), 1);
+  else if (b.dataset.add) f.tokens.push(b.dataset.add as NameToken);
+  else if (b.id === 'names-reset') Object.assign(f, DEFAULT_FORMAT, { tokens: [...DEFAULT_FORMAT.tokens] });
+  else return;
+  setFormat(f);
+});
+$('token-text').addEventListener('input', (e) => setFormat({ ...state.format, text: (e.target as HTMLInputElement).value }));
+$('time-seconds').addEventListener('change', (e) => setFormat({ ...state.format, timeSeconds: (e.target as HTMLInputElement).checked }));
+document.querySelectorAll<HTMLInputElement>('input[name=sep]').forEach((el) =>
+  el.addEventListener('change', () => setFormat({ ...state.format, separator: el.value as '_' | '-' })),
+);
+
+// ---------------------------------------------------------------- export dialog
+function exportSummary() {
+  const withAudio = state.pairs.filter((p) => p.wav).length;
+  const tz = state.pairs.filter((p) => p.wav && p.tzShiftH).length;
+  $('export-summary').textContent =
+    t('{a} record(s) with audio, {b} without.', { a: withAudio, b: state.pairs.length - withAudio }) +
+    (tz ? ' ' + t('{n} WAV(s) carry a wrong recorder time zone.', { n: tz }) : '') +
+    ' ' + t('Each record becomes a folder named like {name}.', { name: state.names.values().next().value ?? '…' });
+}
+// the native side answers in English: the known messages are translated here
+const exportMessage = (m: string) =>
+  m === 'exported' ? t('exported') : m === 'already exported (folder exists): skipped' ? t('already exported (folder exists): skipped') : m === 'exported; WAV time corrected' ? t('exported; WAV time corrected') : m;
+
+$('btn-export').addEventListener('click', () => {
+  exportSummary();
+  $('export-results').innerHTML = '';
+  ($('export-dialog') as HTMLDialogElement).showModal();
+});
+$('export-go').addEventListener('click', async () => {
+  const out = await pickFolder(t('Destination folder (for Rthoptera Desk)'), state.fieldRoots.at(-1) ? dirOf(state.fieldRoots.at(-1)!) : null);
+  if (!out) return;
+  const opt = { includeWithoutAudio: ($('opt-no-audio') as HTMLInputElement).checked, fixTimeZone: ($('opt-fix-tz') as HTMLInputElement).checked };
+  const items = planExport(state.pairs, state.names, opt, new Date().toISOString());
+  if (!items.length) {
+    $('export-results').innerHTML = `<li>${esc(t('Nothing to export with these options.'))}</li>`;
+    return;
+  }
+  const go = $('export-go') as HTMLButtonElement;
+  go.disabled = true;
+  $('export-results').innerHTML = `<li>${esc(t('Copying {n} record(s) to {out}…', { n: items.length, out }))}</li>`;
+  try {
+    const res = await exportRecords(out, items);
+    const ok = res.filter((r) => r.ok).length;
+    $('export-results').innerHTML =
+      `<li><b>${esc(t('{ok} of {n} exported to', { ok, n: res.length }))}</b> <a href="#" data-open="${esc(out)}">${esc(out)}</a></li>` +
+      res.map((r) => `<li class="${r.ok ? '' : 'warn'}">${esc(r.name)}: ${esc(exportMessage(r.message))}</li>`).join('');
+    status('Exported {n} record(s) to {out}.', { n: ok, out });
+  } catch (e) {
+    $('export-results').innerHTML = `<li class="warn">${esc(String(e))}</li>`;
+  }
+  go.disabled = false;
+});
+$('export-results').addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest('a[data-open]') as HTMLElement | null;
+  if (a) {
+    e.preventDefault();
+    open(a.dataset.open!);
+  }
+});
+
+// ---------------------------------------------------------------- top bar
+$('btn-field').addEventListener('click', () => void addFolder('field').catch((e) => status('Error: {e}', { e: String(e) })));
+$('btn-audio').addEventListener('click', () => void addFolder('audio').catch((e) => status('Error: {e}', { e: String(e) })));
+$('btn-clear').addEventListener('click', () => {
+  Object.assign(state, { fieldRoots: [], audioRoots: [], pairs: [], orphans: [], tzGuessH: 0, selected: null });
+  state.records.clear();
+  state.wavs.clear();
+  repair(false);
+  status('Cleared. Open a folder of Rthoptera Field records.');
+});
+
+// language: the selector, and everything made in code rebuilt on a change
+const langSel = $('sel-lang') as HTMLSelectElement;
+langSel.innerHTML = LANGS.map((l) => `<option value="${l.code}">${esc(l.name)}</option>`).join('');
+langSel.value = getLang();
+langSel.addEventListener('change', () => setLanguage(langSel.value as Lang));
+onLanguageChange(() => {
+  langSel.value = getLang();
+  status(lastStatus.key, lastStatus.vars);
+  renderAll();
+  if (($('names-dialog') as HTMLDialogElement).open) renderNames();
+  if (($('export-dialog') as HTMLDialogElement).open) exportSummary();
+});
+
+// repaint the spectrogram and the map when the window (or the bar) changes size
+let resizeRaf = 0;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => {
+    spec.redraw();
+    map.invalidate();
+  });
+}).observe($('audio-bar'));
+window.addEventListener('resize', () => map.invalidate());
+
+applyTranslations();
+showAudio(null);
+if (isDemo()) void startDemo();
+else if (!isTauri()) status('Preview in a browser: folders can only be opened in the desktop app (npm run tauri dev).');
+else status('Open a folder of Rthoptera Field records (record folders or their shared .zip files).');
+
+// ?demo: the sample session loaded by itself (screenshots, trying the interface in a browser);
+// &dialog=names|export opens that dialog
+async function startDemo() {
+  await addFolder('field');
+  await addFolder('audio');
+  const first = state.pairs.find((p) => p.tzShiftH) ?? state.pairs[0];
+  if (first) select(first.record.id, true);
+  const d = new URLSearchParams(location.search).get('dialog');
+  if (d === 'names') $('btn-names').click();
+  if (d === 'export') $('btn-export').click();
+  (window as unknown as { __ready: boolean }).__ready = true;
+}

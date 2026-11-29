@@ -1,0 +1,155 @@
+<h1 class="first" id="c1">1. Introdução</h1>
+<p>O <b>Rthoptera File Explorer</b> é um aplicativo de desktop para a etapa entre o campo e a análise. Ele reúne os metadados registrados com o <b>Rthoptera Field</b> no telefone (local, hora, temperatura, espécie, espécime, notas) e os arquivos de áudio de um <b>gravador externo</b> como um Sound Devices MixPre, verifica-os e prepara-os para o <b>Rthoptera Desk</b>.</p>
+
+<h2 id="s1-1">1.1 O que ele faz</h2>
+<ul>
+<li>Abre uma pasta de registros do Rthoptera Field — pastas de registros ou os arquivos <code>.zip</code> que o Field compartilha — e uma ou mais pastas de áudio do gravador.</li>
+<li><b>Pareia</b> cada registro com seu arquivo WAV: pelo nome do arquivo do gravador que o Field salvou para a tomada, ou pela hora.</li>
+<li>Mostra os registros em um <b>mapa</b> e cada gravação como <b>espectrograma</b> com sua forma de onda, para ouvi-la e verificá-la.</li>
+<li>Sinaliza o que precisa de atenção: um gravador com o <b>fuso horário</b> errado, um relógio defasado, áudio faltando, arquivos sem registro.</li>
+<li><b>Exporta</b> uma pasta por registro, com o nome que você escolher e a hora do WAV corrigida quando necessário, pronta para o Rthoptera Desk.</li>
+</ul>
+<div class="note"><b>Seus originais nunca são alterados.</b> O aplicativo apenas lê os arquivos do gravador e os registros do Field. Tudo o que ele muda (nomes, horários) vai para as cópias que escreve ao exportar.</div>
+
+<h2 id="s1-2">1.2 Onde ele se encaixa</h2>
+<table>
+<tr><th>Etapa</th><th>Ferramenta</th><th>Resultado</th></tr>
+<tr><td>Gravar o som</td><td>Gravador externo (ex.: MixPre)</td><td>Arquivos WAV no cartão do gravador</td></tr>
+<tr><td>Registrar os metadados de cada tomada</td><td>Rthoptera Field (External recorder: Logger ou Control)</td><td>Um registro por tomada (JSON), com o nome do arquivo do gravador</td></tr>
+<tr><td>Parear, verificar, nomear, corrigir</td><td>Rthoptera File Explorer</td><td>Uma pasta por registro: metadados + áudio</td></tr>
+<tr><td>Analisar</td><td>Rthoptera Desk</td><td>Medições, figuras, relatórios</td></tr>
+</table>
+
+<h2 id="s1-3">1.3 Idiomas</h2>
+<p>A interface está disponível em inglês, espanhol, italiano e português: escolha o idioma no seletor 🌐 no canto superior direito. A escolha é lembrada. Seja qual for o idioma, os arquivos que o aplicativo escreve (campos do JSON e seus valores) estão sempre em inglês, para serem lidos da mesma forma em qualquer lugar, como no Rthoptera Desk.</p>
+
+<h1 id="c2">2. Instalação</h1>
+<p>No Windows, execute o instalador <code>Rthoptera File Explorer_0.1.0_x64-setup.exe</code> (ou o <code>.msi</code>). O aplicativo não precisa de conexão com a internet, exceto para os blocos do mapa.</p>
+<p>Para executá-lo a partir do código-fonte: instale o Node.js 20 ou mais recente, o Rust e os pré-requisitos do Tauri 2; depois, na pasta do projeto, <code>npm install</code> e <code>npm run tauri dev</code>.</p>
+<div class="note"><b>Testar sem seus dados.</b> O projeto inclui uma sessão de exemplo (<code>node scripts/make-sample.mjs</code> grava <code>sample/field</code> e <code>sample/card</code>): abra a primeira com <b>Abrir pasta do Field</b> e adicione a segunda com <b>Adicionar áudio do gravador</b>.</div>
+
+<h1 id="c3">3. O fluxo de trabalho recomendado</h1>
+<h2 id="s3-1">3.1 Antes de sair</h2>
+<ol>
+<li><b>Fuso horário e relógio do gravador.</b> Ajuste o fuso horário no próprio menu do gravador (não é possível ajustá-lo por Bluetooth). Depois, no Rthoptera Field → <b>External recorder</b>, conecte-se e toque em <b>Set the recorder clock to the phone time</b>.</li>
+<li><b>Faixas.</b> Arme as faixas de que precisa (por exemplo a faixa 1 para um microfone, a faixa 2 para uma cópia com ganho menor). Mantenha os limitadores do gravador ligados.</li>
+<li><b>Nomes de arquivo.</b> Mantenha a numeração própria do gravador (ex.: <code>MixPre-017.WAV</code>): nomes significativos são dados depois, na exportação.</li>
+</ol>
+<h2 id="s3-2">3.2 No campo</h2>
+<p>No Rthoptera Field → <b>External recorder</b>, conecte-se ao gravador e escolha <b>Logger</b> (grava com os botões do gravador; o telefone pode ficar bloqueado) ou <b>Control from the phone</b> (REC/STOP e níveis no telefone). Preencha os <b>Take details</b> (microfone, espécie, espécime, notas) antes de uma série de tomadas. Cada tomada recebe um registro com sua hora, pre-roll incluído, o local e o nome do arquivo do gravador.</p>
+<h2 id="s3-3">3.3 De volta à base</h2>
+<ol>
+<li>Copie o cartão do gravador para o computador, ex.: <code>D:\Viagem\2026-11-20\card</code>. Mantenha-o como cópia: nada nele é alterado depois.</li>
+<li>Envie os registros do Field para o computador, ex.: para <code>D:\Viagem\2026-11-20\field</code>: no Rthoptera Field → Saved Places, compartilhe cada registro (<b>Share all (zip)</b>) por AirDrop, Arquivos, cabo ou e-mail.</li>
+</ol>
+<h2 id="s3-4">3.4 No Rthoptera File Explorer</h2>
+<p>Abra a pasta do Field e adicione a cópia do cartão (capítulo 5); verifique a lista, o mapa e as gravações (capítulos 6–8); escolha os nomes (capítulo 9); exporte (capítulo 10).</p>
+<h2 id="s3-5">3.5 No Rthoptera Desk</h2>
+<p>Abra a pasta exportada. Cada pasta de registro tem a mesma estrutura de um registro feito com o microfone do telefone no Rthoptera Field, então o Desk lê ambos da mesma forma: os metadados a partir do JSON e o áudio a partir do WAV indicado nele.</p>
+
+<h1 id="c4">4. Um passeio pela janela</h1>
+<figure><img src="shots/main_pt.png"><figcaption>A janela principal com uma sessão carregada: os registros à esquerda, o mapa, o registro selecionado à direita e seu áudio embaixo.</figcaption></figure>
+<table class="plain">
+<tr><td><b>Barra superior</b></td><td><b>Abrir pasta do Field</b>, <b>Adicionar áudio do gravador</b>, <b>Nomes…</b>, <b>Exportar para o Rthoptera Desk…</b>, <b>Limpar</b> e o seletor de idioma. Abaixo, uma linha de status diz o que acabou de ser feito.</td></tr>
+<tr><td><b>Lista de registros</b> (esquerda)</td><td>As pastas abertas, um resumo (registros, com áudio, que precisam de atenção, defasagem do relógio do gravador), o filtro <b>Todos / Precisam de atenção</b> e uma linha por registro: hora, estado, pareamento, nome de exportação, local e espécie, arquivo de áudio e qualquer problema. Embaixo, os arquivos WAV que não pertencem a nenhum registro.</td></tr>
+<tr><td><b>Mapa</b> (centro)</td><td>Um marcador por registro: <span style="color:#3f8a4e">verde</span> pareado, <span style="color:#c0802a">laranja</span> pareado mas a verificar, <span style="color:#b0473a">vermelho</span> sem áudio. Clique em um marcador para selecionar o registro. O botão no canto superior direito alterna entre mapa e satélite.</td></tr>
+<tr><td><b>Painel do registro</b> (direita)</td><td>O registro selecionado: nome de exportação, avisos, hora, local, posição, temperatura, espécie, gravador, formato do áudio, a hora escrita no WAV, como foi pareado, a tomada, as notas, a nota de voz e um link para a pasta do registro.</td></tr>
+<tr><td><b>Barra de áudio</b> (embaixo)</td><td>Reproduzir/pausar, parar, velocidade, canal, tempo mostrado; o espectrograma, a forma de onda de toda a seção e o eixo de tempo (capítulo 8).</td></tr>
+</table>
+
+<h1 id="c5">5. Abrir dados</h1>
+<h2 id="s5-1">5.1 Registros do Rthoptera Field</h2>
+<p><b>Abrir pasta do Field</b> lê uma pasta e suas subpastas e encontra todos os registros do Rthoptera Field (um arquivo <code>.json</code> no formato do Field), qualquer que seja a organização das pastas. Se encontrar arquivos <code>.zip</code> — a forma como o Field compartilha os registros — oferece descompactá-los em pastas ao lado; os zip são mantidos.</p>
+<h2 id="s5-2">5.2 Áudio do gravador</h2>
+<p><b>Adicionar áudio do gravador</b> lê uma pasta (ex.: a cópia do cartão) e suas subpastas e lista cada arquivo WAV com seu formato, duração e a hora de gravação que o gravador escreveu nele (os blocos <code>bext</code> e <code>iXML</code> dos arquivos Broadcast WAV). Os arquivos ocultos do macOS em cartões SD (<code>._…</code>) são ignorados.</p>
+<h2 id="s5-3">5.3 Várias pastas</h2>
+<p>Os dois botões podem ser usados várias vezes (vários dias, vários cartões); os registros e arquivos se somam aos já carregados e tudo é pareado de novo. <b>Limpar</b> recomeça. Clique no nome de uma pasta na lista para abri-la no explorador de arquivos.</p>
+
+<h1 id="c6">6. Como registros e arquivos de áudio são pareados</h1>
+<h2 id="s6-1">6.1 Ordem de pareamento</h2>
+<ol>
+<li><b>Gravação do telefone</b>: um registro feito com o microfone do telefone mantém o WAV de sua própria pasta.</li>
+<li><b>Pelo nome do arquivo</b>: um registro feito com o módulo External recorder traz o nome do arquivo do gravador (<code>recorder_file</code>). Se vários arquivos têm esse nome — o contador do gravador pode se repetir após uma reinicialização — escolhe-se o mais próximo no tempo.</li>
+<li><b>Pela hora</b>: os demais registros (por exemplo uma marca feita com o gravador desconectado) são pareados com a gravação que começou mais perto deles, dentro de 5 minutos, depois de descontada a defasagem de fuso horário do gravador vista nos pareamentos por nome.</li>
+</ol>
+<p>Os horários são comparados como horas de relógio: o início do registro como o Field o escreveu (hora local do telefone, pre-roll incluído) e a hora de gravação escrita pelo gravador no WAV.</p>
+<h2 id="s6-2">6.2 Estados e mensagens</h2>
+<table>
+<tr><th>Mensagem</th><th>Significado</th><th>O que fazer</th></tr>
+<tr><td>fuso horário do gravador defasado em +N h</td><td>O relógio do gravador estava a N horas do relógio do telefone: o fuso horário estava errado.</td><td>Nada para esta sessão: a exportação corrige as cópias (capítulo 7). Para a próxima vez, ajuste o fuso horário do gravador.</td></tr>
+<tr><td>os relógios diferem em N s</td><td>Descontadas as horas inteiras, os relógios ainda diferem em mais de 10 s.</td><td>Ajuste de novo o relógio do gravador a partir do Rthoptera Field.</td></tr>
+<tr><td>áudio … não encontrado</td><td>O registro indica um arquivo do gravador que não está nas pastas abertas.</td><td>Adicione a pasta que o contém (outro cartão, outro dia).</td></tr>
+<tr><td>sem áudio</td><td>Nenhum arquivo pôde ser pareado com o registro.</td><td>Adicione o áudio, ou exporte-o só como metadados.</td></tr>
+<tr><td>o WAV não tem hora de gravação (bext)</td><td>O gravador não escreveu a hora no arquivo: ele só pode ser pareado pelo nome.</td><td>Verifique se é o arquivo certo.</td></tr>
+<tr><td>mesmo nome de arquivo, mas gravado em outro momento</td><td>Existe um arquivo com o nome certo, mas gravado em outro momento.</td><td>Provavelmente um arquivo de outro dia: adicione a pasta certa.</td></tr>
+<tr><td>sem posição</td><td>O registro não tem coordenadas (não aparece no mapa).</td><td>Adicione-as no Rthoptera Field (Saved Places → Review).</td></tr>
+</table>
+
+<h1 id="c7">7. Fusos horários e relógios do gravador</h1>
+<p>Um gravador escreve a data e a hora de cada gravação no arquivo WAV, segundo seu próprio relógio e seu próprio ajuste de fuso horário. Se o fuso horário estava errado — por exemplo GMT−2 quando você estava em GMT−5 — cada arquivo diz que foi gravado exatamente algumas horas antes ou depois da hora real. O Rthoptera File Explorer reconhece isso quando a diferença entre o WAV e o registro do Field é um número inteiro de horas (com 3 minutos de margem), e mostra-o na lista, no resumo e como aviso no painel do registro.</p>
+<p>Ao exportar com <b>Corrigir a hora de gravação dentro das cópias WAV…</b> ligado (padrão), as cópias recebem data, hora e <i>time reference</i> (amostras desde a meia-noite) deslocadas dessas horas, no bloco <code>bext</code> e nos campos <code>iXML</code> correspondentes. O áudio não é tocado e o arquivo original nunca é alterado.</p>
+<div class="warn">Uma diferença que <b>não</b> está perto de horas inteiras não é corrigida: indica um relógio mal ajustado ou que se defasou, e aparece como «os relógios diferem em N s».</div>
+
+<h1 id="c8">8. Ouvir e o espectrograma</h1>
+<p>A barra de áudio, na parte de baixo da janela, mostra a gravação do registro selecionado:</p>
+<ul>
+<li><b>Espectrograma</b>, de 0 Hz até metade da taxa de amostragem (frequências à direita) e, abaixo, a <b>forma de onda</b> de toda a seção carregada, com o <b>eixo de tempo</b> em segundos desde o início do arquivo (minutos:segundos a partir de um minuto).</li>
+<li><b>▶ / ⏸</b> reproduz ou pausa, <b>■</b> para; a velocidade (0,25× a 2×) desacelera os cantos agudos. Clique ou arraste sobre a forma de onda para mover o cursor de reprodução.</li>
+<li><b>Canal</b>: uma faixa de um arquivo multifaixa (com os nomes dados pelo gravador), ou todas mixadas.</li>
+<li><b>Tempo mostrado</b>: <i>Todos</i> mostra toda a seção; 30, 10, 5 ou 2 s aproximam a vista e seguem o cursor.</li>
+<li>Arquivos longos são carregados de 60 s em 60 s: <b>◀ ▶</b> passam para a parte anterior ou posterior.</li>
+</ul>
+
+<h1 id="c9">9. Nomes</h1>
+<p><b>Nomes…</b> define como os registros exportados são nomeados. Cada registro é exportado como uma pasta em que o JSON, o WAV, a foto e a nota de voz têm o mesmo nome.</p>
+<figure class="narrow"><img src="shots/names_pt.png"><figcaption>O diálogo Nomes: as etiquetas em uso com sua ordem, as etiquetas que podem ser adicionadas, o separador e exemplos da sessão.</figcaption></figure>
+<table>
+<tr><th>Etiqueta</th><th>Origem</th><th>Exemplo</th></tr>
+<tr><td>Código do país</td><td>o registro (ISO 3166-1, 3 letras)</td><td><code>CHL</code></td></tr>
+<tr><td>Localidade</td><td>o registro</td><td><code>Contulmo-Biobio</code></td></tr>
+<tr><td>Data, Hora</td><td>início da gravação, hora local do telefone (segundos opcionais)</td><td><code>20261120</code>, <code>211405</code></td></tr>
+<tr><td>Temperatura</td><td>o registro; uma casa decimal, «m» para menos</td><td><code>14.5C</code>, <code>m3.0C</code></td></tr>
+<tr><td>Espécie, ID do espécime</td><td>os detalhes da tomada</td><td><code>Gryllus-sp</code>, <code>CON-021</code></td></tr>
+<tr><td>Número da tomada</td><td>o gravador (tomada, ou os dígitos do nome do arquivo)</td><td><code>021</code></td></tr>
+<tr><td>Nome do arquivo do gravador</td><td>o nome original, sem extensão</td><td><code>MixPre-021</code></td></tr>
+<tr><td>Texto próprio</td><td>o que você digitar</td><td><code>Projeto-A</code></td></tr>
+</table>
+<p>Os acentos são removidos e espaços e símbolos viram «-», para que os nomes funcionem em qualquer sistema. Etiquetas sem valor são omitidas; nomes com mais de 80 caracteres são cortados; dois registros com o mesmo nome recebem «-2», «-3»… A escolha é lembrada.</p>
+
+<h1 id="c10">10. Exportar para o Rthoptera Desk</h1>
+<figure class="narrow"><img src="shots/export_pt.png"><figcaption>O diálogo de exportação: resumo, opções e o botão para escolher o destino.</figcaption></figure>
+<p><b>Exportar para o Rthoptera Desk…</b> → <b>Escolher pasta e exportar</b> copia cada registro para sua própria pasta no destino escolhido:</p>
+<pre><code>CHL_Contulmo-Biobio_20261120_211405/
+    CHL_Contulmo-Biobio_20261120_211405.json      metadados
+    CHL_Contulmo-Biobio_20261120_211405.wav       a gravação (hora corrigida se necessário)
+    CHL_Contulmo-Biobio_20261120_211405.jpg       imagem do mapa, se houver
+    CHL_Contulmo-Biobio_20261120_211405_note.m4a  nota de voz, se houver</code></pre>
+<ul>
+<li><b>Opções</b>: corrigir a hora dentro das cópias WAV (ligado por padrão); exportar também os registros sem áudio (só metadados).</li>
+<li>Uma pasta de registro que já existe no destino é <b>ignorada</b>, nunca sobrescrita: exportar de novo só acrescenta o que é novo.</li>
+<li>O resultado lista cada registro exportado e os que não puderam ser exportados.</li>
+</ul>
+<p>O JSON é o registro como o Rthoptera Field o escreveu, com estas mudanças: <code>sound_file</code> indica o WAV exportado, <code>recorder_file</code> mantém o nome original do gravador, a imagem do mapa e a nota de voz recebem seus novos nomes, e um bloco <code>ingest</code> documenta o processo (apêndice).</p>
+
+<h1 id="c11">11. Solução de problemas</h1>
+<table class="plain">
+<tr><td>Nenhum registro é encontrado</td><td>A pasta não tem nenhum <code>.json</code> do Rthoptera Field; se tiver arquivos <code>.zip</code>, aceite descompactá-los.</td></tr>
+<tr><td>Todos os registros dizem «fuso horário defasado»</td><td>O fuso horário do gravador esteve errado durante toda a sessão: exporte com a correção ligada e ajuste o fuso horário no gravador.</td></tr>
+<tr><td>Um registro foi pareado com o arquivo errado</td><td>Provavelmente vários cartões ou dias com os mesmos nomes de arquivo: abra só as pastas da sessão, ou verifique a hora mostrada no painel do registro.</td></tr>
+<tr><td>O espectrograma não aparece</td><td>O arquivo não pôde ser lido (o painel do registro mostra o erro), ou o registro não tem áudio.</td></tr>
+<tr><td>O mapa fica cinza</td><td>Os blocos do mapa precisam de conexão com a internet; todo o resto funciona sem ela.</td></tr>
+</table>
+
+<h1 id="c12">12. Apêndice: o bloco <code>ingest</code></h1>
+<table>
+<tr><th>Campo</th><th>Significado</th></tr>
+<tr><td><code>tool</code>, <code>version</code></td><td>Rthoptera File Explorer e sua versão</td></tr>
+<tr><td><code>exported_utc</code></td><td>quando a exportação foi feita (UTC)</td></tr>
+<tr><td><code>record_name_before</code></td><td>o nome do registro no Rthoptera Field</td></tr>
+<tr><td><code>source_wav</code></td><td>o caminho do WAV original</td></tr>
+<tr><td><code>pairing</code></td><td><code>phone</code>, <code>name</code>, <code>time</code> ou <code>none</code></td></tr>
+<tr><td><code>wav_minus_record_s</code></td><td>hora no WAV menos o início do registro (s)</td></tr>
+<tr><td><code>recorder_time_zone_off_h</code></td><td>horas inteiras de defasagem de fuso horário encontradas</td></tr>
+<tr><td><code>wav_time_corrected_h</code></td><td>horas que a hora de gravação da cópia foi deslocada (0 se não)</td></tr>
+<tr><td><code>issues</code></td><td>as mensagens do capítulo 6, em inglês</td></tr>
+</table>

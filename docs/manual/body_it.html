@@ -1,0 +1,155 @@
+<h1 class="first" id="c1">1. Introduzione</h1>
+<p><b>Rthoptera File Explorer</b> è un'applicazione desktop per il passaggio tra il campo e l'analisi. Riunisce i metadati registrati con <b>Rthoptera Field</b> sul telefono (luogo, ora, temperatura, specie, esemplare, note) e i file audio di un <b>registratore esterno</b> come una Sound Devices MixPre, li controlla e li prepara per <b>Rthoptera Desk</b>.</p>
+
+<h2 id="s1-1">1.1 Cosa fa</h2>
+<ul>
+<li>Apre una cartella di registrazioni di Rthoptera Field — cartelle delle registrazioni o i file <code>.zip</code> che Field condivide — e una o più cartelle di audio del registratore.</li>
+<li><b>Abbina</b> ogni registrazione al suo file WAV: in base al nome del file del registratore che Field ha salvato per la ripresa, oppure in base all'ora.</li>
+<li>Mostra le registrazioni su una <b>mappa</b> e ogni registrazione come <b>spettrogramma</b> con la sua forma d'onda, per ascoltarla e controllarla.</li>
+<li>Segnala ciò che va controllato: un registratore con il <b>fuso orario</b> sbagliato, un orologio sfasato, audio mancante, file senza registrazione.</li>
+<li><b>Esporta</b> una cartella per registrazione, con il nome che scegli e l'ora del WAV corretta quando serve, pronta per Rthoptera Desk.</li>
+</ul>
+<div class="note"><b>I tuoi originali non vengono mai modificati.</b> L'applicazione legge soltanto i file del registratore e le registrazioni di Field. Tutto ciò che cambia (nomi, orari) va nelle copie che scrive durante l'esportazione.</div>
+
+<h2 id="s1-2">1.2 Dove si colloca</h2>
+<table>
+<tr><th>Passo</th><th>Strumento</th><th>Risultato</th></tr>
+<tr><td>Registrare il suono</td><td>Registratore esterno (es. MixPre)</td><td>File WAV sulla scheda del registratore</td></tr>
+<tr><td>Registrare i metadati di ogni ripresa</td><td>Rthoptera Field (External recorder: Logger o Control)</td><td>Una registrazione per ripresa (JSON), con il nome del file del registratore</td></tr>
+<tr><td>Abbinare, controllare, nominare, correggere</td><td>Rthoptera File Explorer</td><td>Una cartella per registrazione: metadati + audio</td></tr>
+<tr><td>Analizzare</td><td>Rthoptera Desk</td><td>Misure, figure, rapporti</td></tr>
+</table>
+
+<h2 id="s1-3">1.3 Lingue</h2>
+<p>L'interfaccia è disponibile in inglese, spagnolo, italiano e portoghese: scegli la lingua con il selettore 🌐 in alto a destra. La scelta viene ricordata. Qualunque sia la lingua, i file scritti dall'applicazione (campi del JSON e i loro valori) sono sempre in inglese, così si leggono allo stesso modo ovunque, come in Rthoptera Desk.</p>
+
+<h1 id="c2">2. Installazione</h1>
+<p>Su Windows, esegui il programma di installazione <code>Rthoptera File Explorer_0.1.0_x64-setup.exe</code> (oppure il <code>.msi</code>). L'applicazione non richiede una connessione a internet, tranne che per le tessere della mappa.</p>
+<p>Per eseguirla dal codice sorgente: installa Node.js 20 o successivo, Rust e i prerequisiti di Tauri 2; poi, nella cartella del progetto, <code>npm install</code> e <code>npm run tauri dev</code>.</p>
+<div class="note"><b>Provarla senza i tuoi dati.</b> Il progetto include una sessione di esempio (<code>node scripts/make-sample.mjs</code> scrive <code>sample/field</code> e <code>sample/card</code>): apri la prima con <b>Apri cartella di Field</b> e aggiungi la seconda con <b>Aggiungi audio del registratore</b>.</div>
+
+<h1 id="c3">3. Il flusso di lavoro consigliato</h1>
+<h2 id="s3-1">3.1 Prima di uscire</h2>
+<ol>
+<li><b>Fuso orario e orologio del registratore.</b> Imposta il fuso orario nel menu del registratore stesso (non si può impostare via Bluetooth). Poi, in Rthoptera Field → <b>External recorder</b>, collegati e tocca <b>Set the recorder clock to the phone time</b>.</li>
+<li><b>Tracce.</b> Arma le tracce che ti servono (per esempio la traccia 1 per un microfono, la traccia 2 per una copia con meno guadagno). Lascia attivi i limitatori del registratore.</li>
+<li><b>Nomi dei file.</b> Lascia la numerazione propria del registratore (es. <code>MixPre-017.WAV</code>): i nomi significativi si danno dopo, all'esportazione.</li>
+</ol>
+<h2 id="s3-2">3.2 Sul campo</h2>
+<p>In Rthoptera Field → <b>External recorder</b>, collegati al registratore e scegli <b>Logger</b> (registri con i tasti del registratore; il telefono può essere bloccato) oppure <b>Control from the phone</b> (REC/STOP e livelli sul telefono). Compila i <b>Take details</b> (microfono, specie, esemplare, note) prima di una serie di riprese. Ogni ripresa riceve una registrazione con la sua ora, pre-roll compreso, il luogo e il nome del file del registratore.</p>
+<h2 id="s3-3">3.3 Di ritorno alla base</h2>
+<ol>
+<li>Copia la scheda del registratore sul computer, es. <code>D:\Viaggio\2026-11-20\card</code>. Conservala come copia: in seguito non viene modificato nulla.</li>
+<li>Invia le registrazioni di Field al computer, es. in <code>D:\Viaggio\2026-11-20\field</code>: in Rthoptera Field → Saved Places, condividi ogni registrazione (<b>Share all (zip)</b>) via AirDrop, File, cavo o e-mail.</li>
+</ol>
+<h2 id="s3-4">3.4 In Rthoptera File Explorer</h2>
+<p>Apri la cartella di Field e aggiungi la copia della scheda (capitolo 5); controlla l'elenco, la mappa e le registrazioni (capitoli 6–8); scegli i nomi (capitolo 9); esporta (capitolo 10).</p>
+<h2 id="s3-5">3.5 In Rthoptera Desk</h2>
+<p>Apri la cartella esportata. Ogni cartella di registrazione ha la stessa struttura di una registrazione fatta con il microfono del telefono in Rthoptera Field, quindi Desk le legge allo stesso modo: i metadati dal JSON, l'audio dal WAV che vi è indicato.</p>
+
+<h1 id="c4">4. Panoramica della finestra</h1>
+<figure><img src="shots/main_it.png"><figcaption>La finestra principale con una sessione caricata: le registrazioni a sinistra, la mappa, la registrazione selezionata a destra e il suo audio in basso.</figcaption></figure>
+<table class="plain">
+<tr><td><b>Barra superiore</b></td><td><b>Apri cartella di Field</b>, <b>Aggiungi audio del registratore</b>, <b>Nomi…</b>, <b>Esporta per Rthoptera Desk…</b>, <b>Svuota</b> e il selettore della lingua. Sotto, una riga di stato indica cosa è appena stato fatto.</td></tr>
+<tr><td><b>Elenco delle registrazioni</b> (sinistra)</td><td>Le cartelle aperte, un riepilogo (registrazioni, con audio, da controllare, sfasamento dell'orologio del registratore), il filtro <b>Tutti / Da controllare</b> e una riga per registrazione: ora, stato, abbinamento, nome di esportazione, luogo e specie, file audio ed eventuali problemi. In fondo, i file WAV che non appartengono a nessuna registrazione.</td></tr>
+<tr><td><b>Mappa</b> (centro)</td><td>Un segnaposto per registrazione: <span style="color:#3f8a4e">verde</span> abbinata, <span style="color:#c0802a">arancione</span> abbinata ma da controllare, <span style="color:#b0473a">rosso</span> senza audio. Clicca un segnaposto per selezionare la registrazione. Il pulsante in alto a destra passa da mappa a satellite.</td></tr>
+<tr><td><b>Pannello della registrazione</b> (destra)</td><td>La registrazione selezionata: nome di esportazione, avvisi, ora, luogo, posizione, temperatura, specie, registratore, formato dell'audio, l'ora scritta nel WAV, come è stata abbinata, la ripresa, le note, la nota vocale e un collegamento alla cartella della registrazione.</td></tr>
+<tr><td><b>Barra dell'audio</b> (in basso)</td><td>Riproduci/pausa, stop, velocità, canale, tempo mostrato; lo spettrogramma, la forma d'onda di tutta la sezione e l'asse del tempo (capitolo 8).</td></tr>
+</table>
+
+<h1 id="c5">5. Aprire i dati</h1>
+<h2 id="s5-1">5.1 Registrazioni di Rthoptera Field</h2>
+<p><b>Apri cartella di Field</b> legge una cartella e le sue sottocartelle e trova tutte le registrazioni di Rthoptera Field (un file <code>.json</code> nel formato di Field), qualunque sia l'organizzazione delle cartelle. Se trova file <code>.zip</code> — il modo in cui Field condivide le registrazioni — propone di estrarli in cartelle accanto; i file zip vengono conservati.</p>
+<h2 id="s5-2">5.2 Audio del registratore</h2>
+<p><b>Aggiungi audio del registratore</b> legge una cartella (es. la copia della scheda) e le sue sottocartelle ed elenca ogni file WAV con il suo formato, la durata e l'ora di registrazione che il registratore vi ha scritto (i blocchi <code>bext</code> e <code>iXML</code> dei file Broadcast WAV). I file nascosti di macOS sulle schede SD (<code>._…</code>) vengono ignorati.</p>
+<h2 id="s5-3">5.3 Più cartelle</h2>
+<p>Entrambi i pulsanti si possono usare più volte (più giorni, più schede); registrazioni e file si aggiungono a quelli già caricati e tutto viene abbinato di nuovo. <b>Svuota</b> ricomincia da capo. Clicca il nome di una cartella nell'elenco per aprirla in Esplora file.</p>
+
+<h1 id="c6">6. Come vengono abbinate registrazioni e file audio</h1>
+<h2 id="s6-1">6.1 Ordine di abbinamento</h2>
+<ol>
+<li><b>Registrazione del telefono</b>: una registrazione fatta con il microfono del telefono mantiene il WAV della propria cartella.</li>
+<li><b>Per nome del file</b>: una registrazione fatta con il modulo External recorder porta il nome del file del registratore (<code>recorder_file</code>). Se più file hanno quel nome — il contatore del registratore può ripetersi dopo un azzeramento — si sceglie il più vicino nel tempo.</li>
+<li><b>Per ora</b>: le altre registrazioni (per esempio un segno fatto con il registratore scollegato) vengono abbinate alla registrazione iniziata più vicino a loro, entro 5 minuti, una volta tolto lo sfasamento di fuso orario del registratore visto negli abbinamenti per nome.</li>
+</ol>
+<p>Gli orari si confrontano come orari dell'orologio: l'inizio della registrazione come l'ha scritto Field (ora locale del telefono, pre-roll compreso) e l'ora di registrazione scritta dal registratore nel WAV.</p>
+<h2 id="s6-2">6.2 Stati e messaggi</h2>
+<table>
+<tr><th>Messaggio</th><th>Significato</th><th>Cosa fare</th></tr>
+<tr><td>fuso orario del registratore sfasato di +N h</td><td>L'orologio del registratore era a N ore da quello del telefono: il fuso orario era impostato male.</td><td>Niente per questa sessione: l'esportazione corregge le copie (capitolo 7). Per la prossima volta, imposta il fuso orario del registratore.</td></tr>
+<tr><td>gli orologi differiscono di N s</td><td>Tolte le ore intere, gli orologi differiscono ancora di più di 10 s.</td><td>Reimposta l'orologio del registratore da Rthoptera Field.</td></tr>
+<tr><td>audio … non trovato</td><td>La registrazione indica un file del registratore che non è nelle cartelle aperte.</td><td>Aggiungi la cartella che lo contiene (un'altra scheda, un altro giorno).</td></tr>
+<tr><td>nessun audio</td><td>Nessun file è stato abbinato alla registrazione.</td><td>Aggiungi l'audio, oppure esportala solo come metadati.</td></tr>
+<tr><td>il WAV non contiene l'ora di registrazione (bext)</td><td>Il registratore non ha scritto l'ora nel file: si può abbinare solo per nome.</td><td>Verifica che sia il file giusto.</td></tr>
+<tr><td>stesso nome del file, ma registrato in un altro momento</td><td>Esiste un file con il nome giusto, ma registrato in un altro momento.</td><td>Probabilmente un file di un altro giorno: aggiungi la cartella giusta.</td></tr>
+<tr><td>nessuna posizione</td><td>La registrazione non ha coordinate (non compare sulla mappa).</td><td>Aggiungile in Rthoptera Field (Saved Places → Review).</td></tr>
+</table>
+
+<h1 id="c7">7. Fusi orari e orologi del registratore</h1>
+<p>Un registratore scrive la data e l'ora di ogni registrazione nel file WAV, secondo il proprio orologio e la propria impostazione del fuso orario. Se il fuso orario era sbagliato — per esempio GMT−2 mentre eri in GMT−5 — ogni file dichiara di essere stato registrato esattamente alcune ore prima o dopo l'ora reale. Rthoptera File Explorer lo riconosce quando la differenza tra il WAV e la registrazione di Field è un numero intero di ore (con 3 minuti di tolleranza), e lo mostra nell'elenco, nel riepilogo e come avviso nel pannello della registrazione.</p>
+<p>Esportando con <b>Correggi l'ora di registrazione nelle copie WAV…</b> attivo (predefinito), le copie ricevono data, ora e <i>time reference</i> (campioni dalla mezzanotte) spostate di quelle ore, nel blocco <code>bext</code> e nei campi <code>iXML</code> corrispondenti. L'audio non viene toccato e il file originale non viene mai modificato.</p>
+<div class="warn">Una differenza che <b>non</b> è vicina a ore intere non viene corretta: indica un orologio impostato male o che si è sfasato, e viene mostrata come «gli orologi differiscono di N s».</div>
+
+<h1 id="c8">8. Ascoltare e lo spettrogramma</h1>
+<p>La barra dell'audio, in basso nella finestra, mostra la registrazione della voce selezionata:</p>
+<ul>
+<li><b>Spettrogramma</b>, da 0 Hz alla metà della frequenza di campionamento (frequenze a destra) e, sotto, la <b>forma d'onda</b> di tutta la sezione caricata, con l'<b>asse del tempo</b> in secondi dall'inizio del file (minuti:secondi oltre un minuto).</li>
+<li><b>▶ / ⏸</b> riproduce o mette in pausa, <b>■</b> ferma; la velocità (da 0,25× a 2×) rallenta i canti acuti. Clicca o trascina sulla forma d'onda per spostare il cursore di riproduzione.</li>
+<li><b>Canale</b>: una traccia di un file multitraccia (con i nomi dati dal registratore), oppure tutte mixate.</li>
+<li><b>Tempo mostrato</b>: <i>Tutti</i> mostra tutta la sezione; 30, 10, 5 o 2 s ingrandiscono e seguono il cursore.</li>
+<li>I file lunghi vengono caricati 60 s alla volta: <b>◀ ▶</b> passano alla parte precedente o successiva.</li>
+</ul>
+
+<h1 id="c9">9. Nomi</h1>
+<p><b>Nomi…</b> stabilisce come vengono chiamate le registrazioni esportate. Ogni registrazione viene esportata come una cartella in cui JSON, WAV, foto e nota vocale hanno lo stesso nome.</p>
+<figure class="narrow"><img src="shots/names_it.png"><figcaption>La finestra Nomi: le etichette in uso con il loro ordine, le etichette che si possono aggiungere, il separatore ed esempi della sessione.</figcaption></figure>
+<table>
+<tr><th>Etichetta</th><th>Origine</th><th>Esempio</th></tr>
+<tr><td>Codice del paese</td><td>la registrazione (ISO 3166-1, 3 lettere)</td><td><code>CHL</code></td></tr>
+<tr><td>Località</td><td>la registrazione</td><td><code>Contulmo-Biobio</code></td></tr>
+<tr><td>Data, Ora</td><td>inizio della registrazione, ora locale del telefono (secondi facoltativi)</td><td><code>20261120</code>, <code>211405</code></td></tr>
+<tr><td>Temperatura</td><td>la registrazione; un decimale, «m» per meno</td><td><code>14.5C</code>, <code>m3.0C</code></td></tr>
+<tr><td>Specie, ID esemplare</td><td>i dettagli della ripresa</td><td><code>Gryllus-sp</code>, <code>CON-021</code></td></tr>
+<tr><td>Numero di ripresa</td><td>il registratore (ripresa, o le cifre del nome del file)</td><td><code>021</code></td></tr>
+<tr><td>Nome del file del registratore</td><td>il nome originale, senza estensione</td><td><code>MixPre-021</code></td></tr>
+<tr><td>Testo libero</td><td>ciò che scrivi</td><td><code>Progetto-A</code></td></tr>
+</table>
+<p>Gli accenti vengono tolti e spazi e simboli diventano «-», così i nomi funzionano su ogni sistema. Le etichette senza valore vengono omesse; i nomi più lunghi di 80 caratteri vengono troncati; due registrazioni con lo stesso nome ricevono «-2», «-3»… La scelta viene ricordata.</p>
+
+<h1 id="c10">10. Esportare per Rthoptera Desk</h1>
+<figure class="narrow"><img src="shots/export_it.png"><figcaption>La finestra di esportazione: riepilogo, opzioni e il pulsante per scegliere la destinazione.</figcaption></figure>
+<p><b>Esporta per Rthoptera Desk…</b> → <b>Scegli la cartella ed esporta</b> copia ogni registrazione nella propria cartella nella destinazione scelta:</p>
+<pre><code>CHL_Contulmo-Biobio_20261120_211405/
+    CHL_Contulmo-Biobio_20261120_211405.json      metadati
+    CHL_Contulmo-Biobio_20261120_211405.wav       la registrazione (ora corretta se serve)
+    CHL_Contulmo-Biobio_20261120_211405.jpg       immagine della mappa, se c'è
+    CHL_Contulmo-Biobio_20261120_211405_note.m4a  nota vocale, se c'è</code></pre>
+<ul>
+<li><b>Opzioni</b>: correggere l'ora nelle copie WAV (attiva per impostazione predefinita); esportare anche le registrazioni senza audio (solo metadati).</li>
+<li>Una cartella di registrazione già presente nella destinazione viene <b>saltata</b>, mai sovrascritta: esportare di nuovo aggiunge solo le novità.</li>
+<li>Il risultato elenca ogni registrazione esportata e quelle che non è stato possibile esportare.</li>
+</ul>
+<p>Il JSON è la registrazione come l'ha scritta Rthoptera Field, con queste modifiche: <code>sound_file</code> indica il WAV esportato, <code>recorder_file</code> conserva il nome originale del registratore, l'immagine della mappa e la nota vocale ricevono i nuovi nomi, e un blocco <code>ingest</code> documenta il processo (appendice).</p>
+
+<h1 id="c11">11. Risoluzione dei problemi</h1>
+<table class="plain">
+<tr><td>Non viene trovata nessuna registrazione</td><td>La cartella non contiene alcun <code>.json</code> di Rthoptera Field; se contiene file <code>.zip</code>, accetta di estrarli.</td></tr>
+<tr><td>Tutte le registrazioni indicano «fuso orario sfasato»</td><td>Il fuso orario del registratore era sbagliato per tutta la sessione: esporta con la correzione attiva e imposta il fuso orario sul registratore.</td></tr>
+<tr><td>Una registrazione è abbinata al file sbagliato</td><td>Probabilmente più schede o giorni con gli stessi nomi di file: apri solo le cartelle della sessione, oppure controlla l'ora mostrata nel pannello della registrazione.</td></tr>
+<tr><td>Lo spettrogramma non compare</td><td>Il file non è stato letto (il pannello della registrazione mostra l'errore), oppure la registrazione non ha audio.</td></tr>
+<tr><td>La mappa è grigia</td><td>Le tessere della mappa richiedono una connessione a internet; tutto il resto funziona senza.</td></tr>
+</table>
+
+<h1 id="c12">12. Appendice: il blocco <code>ingest</code></h1>
+<table>
+<tr><th>Campo</th><th>Significato</th></tr>
+<tr><td><code>tool</code>, <code>version</code></td><td>Rthoptera File Explorer e la sua versione</td></tr>
+<tr><td><code>exported_utc</code></td><td>quando è stata fatta l'esportazione (UTC)</td></tr>
+<tr><td><code>record_name_before</code></td><td>il nome della registrazione in Rthoptera Field</td></tr>
+<tr><td><code>source_wav</code></td><td>il percorso del WAV originale</td></tr>
+<tr><td><code>pairing</code></td><td><code>phone</code>, <code>name</code>, <code>time</code> o <code>none</code></td></tr>
+<tr><td><code>wav_minus_record_s</code></td><td>ora nel WAV meno l'inizio della registrazione (s)</td></tr>
+<tr><td><code>recorder_time_zone_off_h</code></td><td>ore intere di sfasamento del fuso orario trovate</td></tr>
+<tr><td><code>wav_time_corrected_h</code></td><td>ore di cui è stata spostata l'ora di registrazione della copia (0 se no)</td></tr>
+<tr><td><code>issues</code></td><td>i messaggi del capitolo 6, in inglese</td></tr>
+</table>

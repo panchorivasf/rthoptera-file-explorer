@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rthoptera File Explorer</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <div class="brand-block">
+          <p class="brand">Rthoptera File Explorer</p>
+          <p class="tagline" data-i18n>Rthoptera Field records + recorder audio → ready for Rthoptera Desk</p>
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-field" class="btn primary" data-i18n>Open Field folder</button>
+          <button type="button" id="btn-audio" class="btn" data-i18n>Add recorder audio</button>
+          <button type="button" id="btn-names" class="btn" data-i18n>Names…</button>
+          <button type="button" id="btn-export" class="btn accent" disabled data-i18n>Export for Rthoptera Desk…</button>
+          <button type="button" id="btn-clear" class="btn ghost" title="Start over" data-i18n data-i18n-title>Clear</button>
+          <label class="lang" title="Language" data-i18n-title>🌐 <select id="sel-lang" aria-label="Language" data-i18n-aria></select></label>
+        </div>
+        <p class="status" id="status"></p>
+      </header>
+
+      <main class="main">
+        <section class="list-pane">
+          <div class="list-head">
+            <div class="sources" id="sources"></div>
+            <div class="filters">
+              <label data-i18n><input type="radio" name="filter" value="all" checked /> All</label>
+              <label data-i18n><input type="radio" name="filter" value="issues" /> Needing attention</label>
+            </div>
+            <p class="summary" id="summary"></p>
+          </div>
+          <ol class="list" id="list"></ol>
+          <details class="orphans" id="orphans-box" hidden>
+            <summary id="orphans-title"></summary>
+            <ul id="orphans"></ul>
+          </details>
+        </section>
+
+        <section class="map-pane">
+          <div id="map" aria-label="Map of the records" data-i18n-aria></div>
+          <footer class="legend">
+            <span class="swatch ok"></span> <span data-i18n>Paired</span>
+            <span class="swatch issue"></span> <span data-i18n>Paired, check it</span>
+            <span class="swatch none"></span> <span data-i18n>No audio</span>
+          </footer>
+        </section>
+
+        <aside class="dock" id="dock">
+          <div class="dock-empty" id="dock-empty" data-i18n>Select a record in the list or on the map.</div>
+          <div class="dock-body" id="dock-body" hidden>
+            <p class="dock-kicker" id="dock-kicker"></p>
+            <h2 id="dock-title"></h2>
+            <div id="dock-issues"></div>
+            <dl class="facts" id="dock-facts"></dl>
+            <div class="extras" id="extras"></div>
+          </div>
+        </aside>
+      </main>
+
+      <section class="audio-bar empty" id="audio-bar" aria-label="Audio of the selected record" data-i18n-aria>
+        <div class="audio-side">
+          <p class="audio-title" id="audio-title"></p>
+          <div class="transport">
+            <button type="button" id="btn-play" class="btn primary icon" disabled title="Play / pause" data-i18n-title>▶</button>
+            <button type="button" id="btn-stop" class="btn ghost icon" disabled title="Stop" data-i18n-title>■</button>
+            <select id="sel-rate" title="Speed" data-i18n-title>
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div class="transport">
+            <select id="sel-channel" title="Channel" data-i18n-title></select>
+            <select id="sel-zoom" title="Time shown" data-i18n-title>
+              <option value="0" selected data-i18n>All</option>
+              <option value="30">30 s</option>
+              <option value="10">10 s</option>
+              <option value="5">5 s</option>
+              <option value="2">2 s</option>
+            </select>
+          </div>
+          <div class="window-nav">
+            <button type="button" id="btn-prev" class="btn ghost small" title="Earlier part of the file" data-i18n-title>◀</button>
+            <span id="window-label"></span>
+            <button type="button" id="btn-next" class="btn ghost small" title="Later part of the file" data-i18n-title>▶</button>
+          </div>
+          <span class="spec-status" id="spec-status"></span>
+        </div>
+        <div class="audio-canvases">
+          <div class="spec-box"><canvas id="spectrogram" aria-label="Spectrogram" data-i18n-aria></canvas></div>
+          <div class="wave-box"><canvas id="waveform" aria-label="Waveform: click to seek" data-i18n-aria></canvas></div>
+          <div class="axis-box"><canvas id="timeaxis" aria-label="Time from the start of the file" data-i18n-aria></canvas></div>
+          <p class="audio-placeholder" id="audio-placeholder"></p>
+        </div>
+      </section>
+
+      <dialog id="names-dialog" class="dialog">
+        <form method="dialog" class="dialog-form">
+          <h2 data-i18n>Names of the exported records</h2>
+          <p class="hint" data-i18n>Each record is exported as a folder with its JSON, WAV, photo and voice note, all named the same. Arrange the labels:</p>
+          <ol class="tokens" id="tokens"></ol>
+          <div class="chips" id="token-add"></div>
+          <input type="text" id="token-text" placeholder="Own text (project, site code…)" data-i18n-placeholder hidden />
+          <div class="row">
+            <span class="hint" data-i18n>Separator</span>
+            <label><input type="radio" name="sep" value="_" /> _</label>
+            <label><input type="radio" name="sep" value="-" /> -</label>
+            <label class="push" data-i18n><input type="checkbox" id="time-seconds" /> Time with seconds</label>
+          </div>
+          <p class="hint" data-i18n>Examples:</p>
+          <ul class="examples" id="name-examples"></ul>
+          <div class="dialog-actions">
+            <button type="button" id="names-reset" class="btn ghost" data-i18n>Default</button>
+            <button type="submit" class="btn primary" data-i18n>Done</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="export-dialog" class="dialog">
+        <form method="dialog" class="dialog-form">
+          <h2 data-i18n>Export for Rthoptera Desk</h2>
+          <p class="hint" id="export-summary"></p>
+          <label class="check" data-i18n><input type="checkbox" id="opt-fix-tz" checked /> Correct the recording time inside the WAV copies when the recorder's time zone was off</label>
+          <label class="check" data-i18n><input type="checkbox" id="opt-no-audio" /> Also export records without audio (metadata only)</label>
+          <p class="hint" data-i18n>Originals are never changed: files are copied into one folder per record. A record folder that already exists in the destination is skipped.</p>
+          <ul class="results" id="export-results"></ul>
+          <div class="dialog-actions">
+            <button type="submit" value="close" class="btn ghost" data-i18n>Close</button>
+            <button type="button" id="export-go" class="btn accent" data-i18n>Choose folder and export</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
