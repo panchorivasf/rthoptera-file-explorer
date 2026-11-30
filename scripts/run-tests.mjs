@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts src/catalogue.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -530,6 +530,55 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   const ex = planExport([{ record: r, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([[r.id, 'X']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
   const j = JSON.parse(ex[0].jsonText);
   assert.deepEqual([j.field_record.captive, j.specimen.degree_of_establishment, j.specimen.collection_locality, j.specimen.collector], [true, 'captive', 'Nahuelbuta', 'F. Rivas']);
+}
+
+// --- the specimen catalogue: entered once, given to every recording of the specimen
+{
+  const C = req('./catalogue.js');
+  const { isCaptive, collectionOf } = req('./captivity.js');
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  // a collection book saved by a Spanish spreadsheet: semicolons, decimal commas, quotes, a DMS cell
+  const csv = '\uFEFFCódigo;Especie;Sexo;Localidad;País;Latitud;Longitud;Fecha;Colector;Notas\r\n' +
+    'CON-021;Gryllus sp.;M;"Nahuelbuta; camino a Cabrera";Chile;-37,8123;-73,0456;2026-10-02;F. Rivas;vivo\r\n' +
+    'CON-022;Conocephalus sp.;F;Contulmo;Chile;38°00\'35"S;73°13\'46"W;2026-10-03;F. Rivas;\r\n' +
+    ';sin código;;;;;;;;\r\n';
+  const r1 = C.specimensFromCsv(csv, true);
+  assert.equal(r1.error, null);
+  assert.equal(r1.entries.length, 2);
+  assert.equal(r1.skipped, 1, 'a row without an ID');
+  assert.deepEqual(r1.unknownColumns, ['Notas']);
+  const [a, b] = r1.entries;
+  assert.deepEqual([a.id, a.species, a.sex, a.captive, a.collection.locality, a.collection.lat, a.collection.lon, a.collection.date, a.collection.collector], ['CON-021', 'Gryllus sp.', 'M', true, 'Nahuelbuta; camino a Cabrera', -37.8123, -73.0456, '2026-10-02', 'F. Rivas']);
+  assert.ok(Math.abs(b.collection.lat + 38.00972) < 1e-4 && Math.abs(b.collection.lon + 73.22944) < 1e-4, 'DMS cells');
+  assert.equal(C.specimensFromCsv('species,locality\nGryllus,X\n', true).error, 'no specimen ID column');
+  const en = C.specimensFromCsv('specimen_id,species,captive,coordinates\nA1,Gryllus,no,"-33.4, -70.6"\nA2,Acheta,yes,\n', true);
+  assert.deepEqual(en.entries.map((e) => [e.id, e.captive, e.collection.lat]), [['A1', false, -33.4], ['A2', true, null]], 'a captive column wins over the default');
+
+  assert.deepEqual(C.upsert(r1.entries, store), { added: 2, updated: 0 });
+  assert.deepEqual(C.upsert([{ ...a, sex: 'F' }], store), { added: 0, updated: 1 }, 'same ID: replaced');
+  const list = C.loadCatalogue(store);
+  assert.equal(list.length, 2);
+  assert.equal(C.findSpecimen('  con-021 ', list).sex, 'F', 'IDs match whatever the case and spaces');
+
+  // given to the recordings of that specimen, only where they are empty
+  const mk = (name, spec, species = '') => { const r = parseRecord(rec(name, '2026-11-28T21:00:00')); r.id = name; C.setSpecimenId(r, spec); r.species = ''; r.raw.specimen.species = ''; if (species) { r.species = species; r.raw.specimen.species = species; } return r; };
+  const x1 = mk('X1', 'CON-021'), x2 = mk('X2', 'con-021', 'Gryllus bimaculatus'), x3 = mk('X3', 'OTHER');
+  const res = C.applyCatalogue([x1, x2, x3], list);
+  assert.deepEqual(res.map((o) => o.id), ['X1', 'X2'], 'only the specimen\'s recordings');
+  assert.equal(x1.species, 'Gryllus sp.');
+  assert.equal(x2.species, 'Gryllus bimaculatus', 'a species already there is kept');
+  assert.ok(isCaptive(x1) && isCaptive(x2));
+  assert.deepEqual([collectionOf(x1).locality, collectionOf(x1).lat, x1.raw.specimen.sex], ['Nahuelbuta; camino a Cabrera', -37.8123, 'F']);
+  assert.equal(x1.lat, 40.403132, 'the recording site is never changed');
+  assert.deepEqual(C.applyCatalogue([x1], list), [], 'applying again changes nothing');
+  assert.equal(C.applyCatalogue([x3], list).length, 0);
+  // a record's specimen saved to the catalogue
+  const s3 = C.specimenFromRecord(x1);
+  assert.deepEqual([s3.id, s3.species, s3.captive, s3.collection.locality], ['CON-021', 'Gryllus sp.', true, 'Nahuelbuta; camino a Cabrera']);
+  assert.equal(C.specimenFromRecord(mk('X4', '')), null);
+  C.removeSpecimen('CON-022', store);
+  assert.deepEqual(C.loadCatalogue(store).map((s) => s.id), ['CON-021']);
 }
 
 console.log('all explorer logic tests passed');

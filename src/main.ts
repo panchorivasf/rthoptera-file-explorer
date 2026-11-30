@@ -11,6 +11,7 @@ import { recordFromGuano } from './guano';
 import { downloadModel, forgetModel, storedModel, type ModelSize } from './speech';
 import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
 import { findSpokenNotes, transcribeVoiceNote } from './voice';
+import { applyCatalogue, applySpecimen, findSpecimen, loadCatalogue, removeSpecimen, saveCatalogue, setSpecimenId, specimenFromRecord, specimensFromCsv, upsert } from './catalogue';
 import { cleanDate, collectionOf, isCaptive, setCaptive, setCollection, setCollectionPosition, completeCollectionPlaces } from './captivity';
 import { clearManualPosition, formatLatLon, isManualPosition, parseLatLon, setPosition } from './position';
 import { forgetSpecies, rememberSpecies, speciesChoices } from './speciesMemory';
@@ -126,6 +127,8 @@ async function addFolder(kind: 'field' | 'audio') {
   }
   const shown = scan.root || path;
   (kind === 'field' ? state.fieldRoots : state.audioRoots).push(shown);
+  // recordings of specimens in the catalogue get what is known of them (only empty fields)
+  if (nRec) applyCatalogue([...state.records.values()], (catalogue = loadCatalogue()));
   repair(true);
   const counts = { path: shown, r: nRec, w: nWav };
   if (kind === 'field' && !nRec) status('{path}: {r} record(s) and {w} WAV file(s) added. No Rthoptera Field records found there.', counts);
@@ -294,7 +297,6 @@ function renderDock() {
     fact(t('Position'), coords ? esc(coords) + lu('elevation_m') : '') +
     fact(t('Weather'), weather ? esc(weather) + lu('weather', 'cloud_cover_pct') : '') +
     fact(t('Temperature'), r.tempC !== null ? esc(num(r.tempC) + ' °C') + lu('temp_c') : '') +
-    fact(t('Specimen'), esc(r.specimenId)) +
     fact(t('Recorder'), esc([r.recorder, r.microphone].filter(Boolean).join(' · '))) +
     fact(t('Recorder file'), esc(r.recorderFile ?? '')) +
     (w
@@ -517,13 +519,124 @@ function speciesChips(r: FieldRecord): string {
     .join('')}</div>`;
 }
 
+// ---------------------------------------------------------------- specimen ID and the catalogue
+let catalogue = loadCatalogue();
+let specimenNote: { id: string; text: string } | null = null;
+
+function specimenRow(r: FieldRecord): string {
+  const inCat = !!findSpecimen(r.specimenId, catalogue);
+  const note = specimenNote && specimenNote.id === r.id ? `<p class="taxon">${esc(specimenNote.text)}</p>` : '';
+  return `<p class="label">${esc(t('Specimen ID'))}</p>
+    <div class="spec-row"><input id="spec-id" type="text" spellcheck="false" value="${esc(r.specimenId)}" placeholder="CON-021" />
+    ${r.specimenId.trim() ? `<button type="button" class="btn small" id="spec-save">${esc(inCat ? t('Update in the catalogue') : t('Save to the catalogue'))}</button>` : ''}</div>
+    ${inCat ? `<p class="taxon">${esc(t('In the specimen catalogue.'))}</p>` : ''}${note}`;
+}
+
+function wireSpecimenRow(r: FieldRecord) {
+  const input = document.getElementById('spec-id') as HTMLInputElement | null;
+  if (!input) return;
+  input.addEventListener('change', () => {
+    if (!setSpecimenId(r, input.value)) return;
+    // a specimen in the catalogue: its recording gets what is known of it
+    const filled = applySpecimen(r, findSpecimen(r.specimenId, catalogue));
+    specimenNote = filled.length ? { id: r.id, text: t('Filled from the catalogue: {what}', { what: filled.map(fieldLabel).join(', ') }) } : null;
+    afterCatalogue(); // names, list, summary (captive count), map, panel
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.blur();
+  });
+  const save = document.getElementById('spec-save');
+  save?.addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed ID (see sp-gbif)
+  save?.addEventListener('click', () => {
+    setSpecimenId(r, input.value);
+    const s = specimenFromRecord(r);
+    if (!s) return;
+    upsert([s]);
+    catalogue = loadCatalogue();
+    // the other recordings of this specimen get it too
+    const others = applyCatalogue(state.pairs.map((p) => p.record).filter((x) => x !== r), catalogue);
+    specimenNote = { id: r.id, text: others.length ? t('Saved; {n} other recording(s) of this specimen completed.', { n: others.length }) : t('Saved to the catalogue.') };
+    afterCatalogue();
+  });
+}
+
+// after the catalogue changed records: names, list, summary, map, panel
+function afterCatalogue() {
+  state.names = uniqueNames(state.format, state.pairs);
+  renderAll();
+  map.setPairs(state.pairs, false);
+  if (state.selected) map.select(state.selected, false);
+}
+
+function renderSpecimensDialog() {
+  catalogue = loadCatalogue();
+  const used = new Set(state.pairs.map((p) => p.record.specimenId.trim().toLowerCase()).filter(Boolean));
+  const inUse = catalogue.filter((s) => used.has(s.id.trim().toLowerCase())).length;
+  $('spec-summary').textContent = catalogue.length
+    ? t('{n} specimen(s) in the catalogue; {k} of them recorded in the records opened.', { n: catalogue.length, k: inUse })
+    : t('The catalogue is empty.');
+  $('spec-table').innerHTML = catalogue.length
+    ? `<tr><th>${esc(t('Specimen ID'))}</th><th>${esc(t('Species'))}</th><th>${esc(t('Sex'))}</th><th>${esc(t('Captive'))}</th><th>${esc(t('Collected at'))}</th><th>${esc(t('Collection date'))}</th><th>${esc(t('Collector'))}</th><th></th></tr>` +
+      catalogue
+        .map((s) => {
+          const c = s.collection;
+          const where = [c.locality, c.country].filter(Boolean).join(', ') || (c.lat !== null ? formatLatLon({ lat: c.lat, lon: c.lon! }) : '');
+          return `<tr><td>${esc(s.id)}</td><td class="sp">${esc(s.species)}</td><td>${esc(s.sex)}</td><td>${s.captive ? '✓' : ''}</td><td>${esc(where)}</td><td>${esc(c.date)}</td><td>${esc(c.collector)}</td><td><button type="button" data-del="${esc(s.id)}" title="${esc(t('Remove'))}">×</button></td></tr>`;
+        })
+        .join('')
+    : '';
+}
+
+$('btn-specimens').addEventListener('click', () => {
+  renderSpecimensDialog();
+  $('spec-results').innerHTML = '';
+  ($('specimens-dialog') as HTMLDialogElement).showModal();
+});
+$('spec-import').addEventListener('click', () => ($('spec-file') as HTMLInputElement).click());
+$('spec-file').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f) return;
+  const res = specimensFromCsv(await f.text(), ($('spec-captive-default') as HTMLInputElement).checked);
+  const out = $('spec-results');
+  if (res.error) {
+    out.innerHTML = `<li class="warn">${esc(res.error === 'no specimen ID column' ? t('No specimen ID column was found in {file}.', { file: f.name }) : t('{file} has no rows.', { file: f.name }))}</li>`;
+    return;
+  }
+  const { added, updated } = upsert(res.entries);
+  catalogue = loadCatalogue();
+  const applied = applyCatalogue(state.pairs.map((p) => p.record), catalogue);
+  out.innerHTML =
+    `<li><b>${esc(t('{f}: {a} specimen(s) added, {u} updated.', { f: f.name, a: added, u: updated }))}</b></li>` +
+    `<li>${esc(t('{n} recording(s) completed from the catalogue.', { n: applied.length }))}</li>` +
+    (res.skipped ? `<li class="warn">${esc(t('{n} row(s) without a specimen ID were left out.', { n: res.skipped }))}</li>` : '') +
+    (res.unknownColumns.length ? `<li class="muted">${esc(t('Columns not used: {c}', { c: res.unknownColumns.join(', ') }))}</li>` : '');
+  renderSpecimensDialog();
+  afterCatalogue();
+});
+$('spec-table').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button[data-del]') as HTMLElement | null;
+  if (!b) return;
+  removeSpecimen(b.dataset.del!);
+  renderSpecimensDialog();
+  renderDock();
+});
+$('spec-clear').addEventListener('click', () => {
+  if (!catalogue.length || !confirm(t('Remove all {n} specimen(s) from the catalogue? The records keep what they were given.', { n: catalogue.length }))) return;
+  saveCatalogue([]);
+  renderSpecimensDialog();
+  renderDock();
+});
+
 function renderSpecies(r: FieldRecord) {
   const box = $('dock-species');
   const note = speciesNote && speciesNote.id === r.id ? speciesNote.html : '';
   box.innerHTML = `<p class="label">${esc(t('Species'))}</p>
     <div class="row"><input id="sp-input" type="text" spellcheck="false" placeholder="${esc(t('Genus species'))}" value="${esc(r.species)}" />
     <button type="button" class="btn small" id="sp-gbif">${esc(t('Check with GBIF'))}</button></div>
-    ${speciesChips(r)}${taxonLine(r)}${note}`;
+    ${speciesChips(r)}${taxonLine(r)}${note}
+    ${specimenRow(r)}`;
   const input = $('sp-input') as HTMLInputElement;
   input.addEventListener('change', () => speciesChanged(r, input.value));
   input.addEventListener('keydown', (e) => {
@@ -534,6 +647,7 @@ function renderSpecies(r: FieldRecord) {
   // stays in the field; checkSpecies takes the typed name itself.
   $('sp-gbif').addEventListener('mousedown', (e) => e.preventDefault());
   $('sp-gbif').addEventListener('click', () => void checkSpecies(r));
+  wireSpecimenRow(r);
   // a species already confirmed: one click sets it, with its taxonomy (no new GBIF request)
   box.querySelectorAll<HTMLElement>('[data-known]').forEach((b) => {
     b.addEventListener('mousedown', (e) => e.preventDefault()); // as above
@@ -967,6 +1081,12 @@ const fieldLabel = (f: string) =>
     collection_country: t('collection country'),
     collection_locality: t('collection locality'),
     collection_place: t('collection site'),
+    species: t('species'),
+    sex: t('sex'),
+    captive: t('captivity'),
+    collection_position: t('collection coordinates'),
+    collection_date: t('collection date'),
+    collection_collector: t('collector'),
   })[f] ?? f;
 $('complete-go').addEventListener('click', async () => {
   const what = {

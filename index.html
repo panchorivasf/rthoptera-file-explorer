@@ -17,6 +17,7 @@
           <button type="button" id="btn-field" class="btn primary" data-i18n>Open Field folder</button>
           <button type="button" id="btn-audio" class="btn" data-i18n>Add recorder audio</button>
           <button type="button" id="btn-names" class="btn" data-i18n>Names…</button>
+          <button type="button" id="btn-specimens" class="btn" title="What is known about each specimen (species, where it was collected), given to every recording of it" data-i18n data-i18n-title>Specimens…</button>
           <button type="button" id="btn-complete" class="btn" disabled title="Look up the place, elevation and weather that Rthoptera Field could not get without signal" data-i18n data-i18n-title>Complete missing data…</button>
           <button type="button" id="btn-export" class="btn accent" disabled data-i18n>Export for Rthoptera Desk…</button>
           <button type="button" id="btn-clear" class="btn ghost" title="Start over" data-i18n data-i18n-title>Clear</button>
@@ -123,6 +124,26 @@
           <div class="dialog-actions">
             <button type="button" id="names-reset" class="btn ghost" data-i18n>Default</button>
             <button type="submit" class="btn primary" data-i18n>Done</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="specimens-dialog" class="dialog dialog-wide">
+        <form method="dialog" class="dialog-form">
+          <h2 data-i18n>Specimen catalogue</h2>
+          <p class="hint" data-i18n>What is known about each specimen — species, sex, whether it was kept in captivity, where and when it was collected — entered once and given to every recording with its specimen ID. Only empty fields are filled. The catalogue is kept on this computer.</p>
+          <p class="hint" id="spec-summary"></p>
+          <div class="row wrap">
+            <button type="button" id="spec-import" class="btn" data-i18n>Import a CSV…</button>
+            <label class="check"><input type="checkbox" id="spec-captive-default" checked /> <span data-i18n>Specimens in the file were kept in captivity (unless it has a captive column)</span></label>
+            <input type="file" id="spec-file" accept=".csv,.txt,text/csv" hidden />
+          </div>
+          <p class="hint" data-i18n>Columns, in any order (English, Spanish, Italian or Portuguese names): specimen_id, species, sex, captive, locality, country, latitude, longitude (or coordinates), collection_date, collector.</p>
+          <ul class="results" id="spec-results"></ul>
+          <div class="spec-table-wrap"><table class="spec-table" id="spec-table"></table></div>
+          <div class="dialog-actions">
+            <button type="button" id="spec-clear" class="btn ghost" data-i18n>Empty the catalogue</button>
+            <button type="submit" value="close" class="btn" data-i18n>Close</button>
           </div>
         </form>
       </dialog>

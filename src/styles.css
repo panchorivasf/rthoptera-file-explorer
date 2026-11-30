@@ -153,6 +153,18 @@ a { color: var(--accent-hot); }
 
 /* dialogs */
 .dialog { background: var(--bg1); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(560px, 92vw); }
+.dialog.dialog-wide { width: min(820px, 94vw); }
+.spec-table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.spec-table-wrap:empty, .spec-table:empty { display: none; }
+.spec-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.spec-table th, .spec-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); white-space: nowrap; }
+.spec-table th { position: sticky; top: 0; background: var(--bg2); color: var(--muted); font-weight: 600; }
+.spec-table td.sp { font-style: italic; }
+.spec-table button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+.spec-table button:hover { color: var(--ink); }
+.spec-row { display: flex; gap: 8px; align-items: center; font-size: 0.85rem; }
+.spec-row input { flex: 1; min-width: 0; background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 0.85rem; }
+.spec-row input:focus { outline: none; border-color: var(--accent); }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 .dialog-form { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .dialog h2 { margin: 0; font-family: var(--font-display); color: var(--accent-hot); }
