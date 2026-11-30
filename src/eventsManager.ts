@@ -621,8 +621,3 @@ export function createEventsManager(h: ManagerHooks) {
     },
   };
 }
-
-// a point list from a record (for a new event made from a record's collection site)
-export function pointFrom(lat: number | null, lon: number | null): Pt[] {
-  return lat !== null && lon !== null ? [{ lat, lon }] : [];
-}

@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts src/catalogue.ts src/eventGeo.ts src/eventsStore.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts src/catalogue.ts src/eventGeo.ts src/eventsStore.ts src/eventLinks.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -718,6 +718,36 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.ok(/^POLYGON/.test(r.raw.specimen.collection_footprint_wkt));
   assert.equal(r.raw.specimen.collection_event_date, '2026-10-02T21:00/2026-10-02T23:30');
   assert.ok(r.raw.specimen.collection_coordinate_uncertainty_m > 0);
+
+  // several recordings at once
+  const LK = req('./eventLinks.js');
+  const rA = parseRecord(rec('A', '2024-01-03T21:35:00'));
+  const rB = parseRecord(rec('B', '2024-01-03T21:50:00'));
+  const rC = parseRecord(rec('C', '2024-01-03T22:14:00'));
+  rC.lat = -30.6; rC.lon = -71.3;
+  C.setCollectionEvent(rC, 'OTHER-1');
+  assert.deepEqual(LK.linkSummary([rA, rB, rC]), [{ code: '', n: 2 }, { code: 'OTHER-1', n: 1 }]);
+  assert.equal(LK.linkRecords([rA, rB, rC], 'NAH-01', [ev]), 3, 'all three linked');
+  assert.deepEqual([rA, rB, rC].map(C.collectionEventOf), ['NAH-01', 'NAH-01', 'NAH-01']);
+  assert.equal(collectionOf(rB).collector, 'F. Rivas', 'each gets what the event says');
+  assert.equal(LK.linkRecords([rA, rB], 'NAH-01', [ev]), 0, 'already linked: nothing changes');
+  assert.equal(LK.linkRecords([rA, rB], 'NEW-9', []), 2, 'an unknown code is still given');
+  assert.equal(LK.linkRecords([rA, rB], '', []), 2, 'removed');
+  assert.deepEqual(LK.linkSummary([rA, rB]), [{ code: '', n: 2 }]);
+  // a new event from them: positions in time order (same spot: one point, earliest and latest time)
+  const seed = LK.eventSeed([rC, rB, rA]);
+  assert.deepEqual(seed.points, [
+    { lat: 40.403132, lon: -86.89881, t: '2024-01-03T21:35', t2: '2024-01-03T21:50' },
+    { lat: -30.6, lon: -71.3, t: '2024-01-03T22:14' },
+  ]);
+  assert.deepEqual([seed.start, seed.end, seed.datesFromPoints, seed.country, seed.countryIso3, seed.locality], ['2024-01-03T21:35', '2024-01-03T22:14', true, 'United States', 'USA', 'Lafayette, IN']);
+  // a captive record gives where its specimen was collected, with no time, and its collection date
+  const rK = parseRecord(rec('K', '2024-02-10T10:00:00'));
+  const Cap = req('./captivity.js');
+  Cap.setCaptive(rK, true);
+  Cap.setCollection(rK, { lat: -33.4, lon: -70.9, date: '2024-01-07', locality: 'Lo Prado', country: 'Chile', countryIso3: 'CHL' });
+  const sk = LK.eventSeed([rK]);
+  assert.deepEqual([sk.points, sk.start, sk.end, sk.locality, sk.countryIso3], [[{ lat: -33.4, lon: -70.9 }], '2024-01-07', '', 'Lo Prado', 'CHL']);
 }
 
 console.log('all explorer logic tests passed');

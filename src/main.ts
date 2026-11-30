@@ -12,8 +12,9 @@ import { downloadModel, forgetModel, storedModel, type ModelSize } from './speec
 import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
 import { findSpokenNotes, transcribeVoiceNote } from './voice';
 import { applyCatalogue, applyEvent, applySpecimen, collectionEventOf, findEvent, findSpecimen, loadCatalogue, removeSpecimen, saveCatalogue, setCollectionEvent, setSpecimenId, specimenFromRecord, specimensFromCsv, upsert, type CollectionEvent } from './catalogue';
-import { createEventsManager, pointFrom } from './eventsManager';
+import { createEventsManager } from './eventsManager';
 import { asCollection, type EventFile } from './eventsStore';
+import { eventSeed, linkRecords, linkSummary } from './eventLinks';
 import { cleanDate, collectionOf, isCaptive, setCaptive, setCollection, setCollectionPosition, completeCollectionPlaces } from './captivity';
 import { clearManualPosition, formatLatLon, isManualPosition, parseLatLon, setPosition } from './position';
 import { forgetSpecies, rememberSpecies, speciesChoices } from './speciesMemory';
@@ -36,6 +37,8 @@ const state = {
   tzGuessH: 0,
   names: new Map<string, string>(),
   selected: null as string | null,
+  // several records chosen together (Ctrl/⌘-click, Shift-click); empty or one: just `selected`
+  picked: new Set<string>(),
   filter: 'all' as 'all' | 'issues' | 'voice',
   format: loadFormat(),
 };
@@ -150,6 +153,8 @@ function repair(fit: boolean) {
   state.names = uniqueNames(state.format, state.pairs);
   map.setPairs(state.pairs, fit);
   if (state.selected && !state.pairs.some((p) => p.record.id === state.selected)) state.selected = null;
+  const ids = new Set(state.pairs.map((p) => p.record.id));
+  for (const id of [...state.picked]) if (!ids.has(id)) state.picked.delete(id);
   renderAll();
   ($('btn-export') as HTMLButtonElement).disabled = !state.pairs.length;
   ($('btn-complete') as HTMLButtonElement).disabled = !state.pairs.length;
@@ -193,12 +198,15 @@ function badge(p: Pair) {
   return `<span class="badge ${s}">${esc(s === 'none' ? t('no audio') : s === 'issue' ? t('check') : t('paired'))}</span>${how ? `<span class="how">${esc(how)}</span>` : ''}`;
 }
 
+const shownPairs = () => state.pairs.filter((p) => state.filter === 'all' || (state.filter === 'issues' ? p.issues.length : hasVoiceNote(p)));
+const isPicked = (id: string) => (state.picked.size > 1 ? state.picked.has(id) : id === state.selected);
+
 function renderList() {
-  const shown = state.pairs.filter((p) => state.filter === 'all' || (state.filter === 'issues' ? p.issues.length : hasVoiceNote(p)));
+  const shown = shownPairs();
   $('list').innerHTML = shown
     .map((p) => {
       const r = p.record;
-      return `<li data-id="${esc(r.id)}" class="${r.id === state.selected ? 'sel' : ''}">
+      return `<li data-id="${esc(r.id)}" class="${isPicked(r.id) ? 'sel' : ''}">
         <div class="li-top"><span class="li-time">${esc(wallClock(r.startNaiveMs))}</span>${badge(p)}</div>
         <div class="li-name">${esc(state.names.get(r.id))}</div>
         <div class="li-sub">${esc([r.locality, r.species].filter(Boolean).join(' · '))}</div>
@@ -217,9 +225,63 @@ function renderList() {
     .join('');
 }
 
+// a click chooses one record; Ctrl/⌘-click adds or removes one; Shift-click takes the range from
+// the last one chosen (to link several recordings to a collection event at once)
+$('list').addEventListener('mousedown', (e) => {
+  if (e.shiftKey) e.preventDefault(); // no text selection
+});
 $('list').addEventListener('click', (e) => {
   const li = (e.target as HTMLElement).closest('li[data-id]') as HTMLElement | null;
-  if (li) select(li.dataset.id!, true);
+  if (!li) return;
+  const id = li.dataset.id!;
+  if (e.shiftKey && state.selected) {
+    const ids = shownPairs().map((p) => p.record.id);
+    const a = ids.indexOf(state.selected);
+    const b = ids.indexOf(id);
+    if (a >= 0 && b >= 0) {
+      state.picked = new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1));
+      return afterPick();
+    }
+  }
+  if (e.ctrlKey || e.metaKey) {
+    if (!state.picked.size && state.selected) state.picked.add(state.selected);
+    if (state.picked.has(id)) state.picked.delete(id);
+    else {
+      state.picked.add(id);
+      state.selected = id; // where a Shift-click range starts
+    }
+    return afterPick();
+  }
+  state.picked.clear();
+  select(id, true);
+});
+
+function afterPick() {
+  groupNote = '';
+  if (state.picked.size === 1) {
+    const only = [...state.picked][0];
+    state.picked.clear();
+    return select(only, true);
+  }
+  if (!state.picked.size) state.selected = null;
+  else if (state.selected && !state.picked.has(state.selected)) state.selected = [...state.picked].pop()!;
+  renderList();
+  renderDock();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  const typing = (e.target as HTMLElement).closest('input, textarea, select');
+  if (e.key === 'Escape' && state.picked.size > 1 && !pickingFor && !collectionPickFor) {
+    const keep = state.selected;
+    state.picked.clear();
+    if (keep) select(keep, false);
+    else afterPick();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing && state.pairs.length) {
+    e.preventDefault(); // all the records shown in the list
+    state.picked = new Set(shownPairs().map((p) => p.record.id));
+    afterPick();
+  }
 });
 $('sources').addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest('a[data-open]') as HTMLElement | null;
@@ -258,6 +320,17 @@ function fact(label: string, value: string) {
 }
 
 function renderDock() {
+  const group = state.picked.size > 1;
+  $('dock-group').hidden = !group;
+  if (group) {
+    $('dock-empty').hidden = true;
+    $('dock-body').hidden = true;
+    if (dockShown !== null) spec.stop();
+    dockShown = null;
+    showAudio(null);
+    renderGroup();
+    return;
+  }
   const p = state.pairs.find((x) => x.record.id === state.selected);
   $('dock-empty').hidden = !!p;
   $('dock-body').hidden = !p;
@@ -408,16 +481,16 @@ function renderCaptivity(r: FieldRecord) {
   const on = isCaptive(r);
   const c = collectionOf(r);
   const picking = collectionPickFor === r.id;
-  let html = `<label class="check"><input type="checkbox" id="cap-on"${on ? ' checked' : ''} /> ${esc(t('Recorded in captivity (indoors, away from where it was collected)'))}</label>`;
+  let html = `<div class="row"><span class="cap-label">${esc(t('Collection event'))}</span><input id="cap-event" type="text" spellcheck="false" list="dl-events" value="${esc(collectionEventOf(r))}" placeholder="NAH-01" />
+        ${collectionEventOf(r).trim() ? `<button type="button" class="btn small" id="cap-event-save">${esc(findEvent(collectionEventOf(r), events) ? t('Open the event') : t('Make this collection event…'))}</button>` : `<button type="button" class="btn small" id="cap-event-new" title="${esc(t('A new collection event, with its code made automatically; this record is linked to it once it is saved'))}">${esc(t('New collection event…'))}</button>`}</div>
+      ${eventsDatalist('dl-events')}
+      ${eventNote && eventNote.id === r.id ? `<p class="taxon">${esc(eventNote.text)}</p>` : ''}
+      <label class="check"><input type="checkbox" id="cap-on"${on ? ' checked' : ''} /> ${esc(t('Recorded in captivity (indoors, away from where it was collected)'))}</label>`;
   if (on) {
     const coords = c.lat !== null && c.lon !== null ? formatLatLon({ lat: c.lat, lon: c.lon }) : '';
     html += `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for this record: type the room temperature.'))}</p>
       <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="cap-temp" type="text" inputmode="decimal" value="${r.tempC === null ? '' : esc(r.tempC)}" placeholder="24.5" /></div>
       <p class="label">${esc(t('Where the specimen was collected'))}</p>
-      <div class="row"><span class="cap-label">${esc(t('Collection event'))}</span><input id="cap-event" type="text" spellcheck="false" list="dl-events" value="${esc(collectionEventOf(r))}" placeholder="NAH-01" />
-        ${collectionEventOf(r).trim() ? `<button type="button" class="btn small" id="cap-event-save">${esc(findEvent(collectionEventOf(r), events) ? t('Open the event') : t('Make this collection event…'))}</button>` : `<button type="button" class="btn small" id="cap-event-new" title="${esc(t('A new collection event, with its code made automatically; this record is linked to it once it is saved'))}">${esc(t('New collection event…'))}</button>`}</div>
-      <datalist id="dl-events">${events.map((e) => `<option value="${esc(e.code)}">${esc([e.collection.locality, e.collection.date].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>
-      ${eventNote && eventNote.id === r.id ? `<p class="taxon">${esc(eventNote.text)}</p>` : ''}
       <div class="row"><input id="cap-pos" type="text" spellcheck="false" placeholder="-33.47643, -70.93716" value="${esc(coords)}" />
         <button type="button" class="btn small" id="cap-pos-set">${esc(t('Set'))}</button>
         <button type="button" class="btn small${picking ? ' accent' : ''}" id="cap-pos-pick">${esc(picking ? t('Cancel') : t('Pick on the map'))}</button></div>
@@ -440,6 +513,7 @@ function renderCaptivity(r: FieldRecord) {
     renderDock();
     after();
   });
+  wireEventRow(r);
   if (!on) return;
   $('cap-temp').addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement;
@@ -457,38 +531,6 @@ function renderCaptivity(r: FieldRecord) {
     if (n === null) delete fr.temperature_source;
     else fr.temperature_source = 'manual';
     renderDock();
-  });
-  // the collection event: a known code gives the site; a new one can be saved from what is typed here
-  const evIn = $('cap-event') as HTMLInputElement;
-  evIn.addEventListener('change', () => {
-    if (!setCollectionEvent(r, evIn.value)) return;
-    const filled = applyEvent(r, findEvent(collectionEventOf(r), events));
-    eventNote = filled.length ? { id: r.id, text: t('Filled from the collection event: {what}', { what: filled.map(fieldLabel).join(', ') }) } : null;
-    renderCaptivity(r);
-  });
-  evIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') evIn.blur();
-  });
-  const evSave = document.getElementById('cap-event-save');
-  evSave?.addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed code
-  evSave?.addEventListener('click', () => {
-    setCollectionEvent(r, evIn.value);
-    const code = collectionEventOf(r).trim();
-    if (!code) return;
-    if (findEvent(code, events)) return void evManager.show(code);
-    // a new event, started from what this record says about where it was collected
-    const c = collectionOf(r);
-    void evManager.show(null, { code, locality: c.locality, country: c.country, countryIso3: c.countryIso3, collector: c.collector, start: c.date, points: pointFrom(c.lat, c.lon) });
-  });
-  document.getElementById('cap-event-new')?.addEventListener('click', () => {
-    // a new event (automatic code) started from this record; once saved, the record carries its code
-    const c = collectionOf(r);
-    void evManager.show(null, { locality: c.locality, country: c.country, countryIso3: c.countryIso3, collector: c.collector, start: c.date, points: pointFrom(c.lat, c.lon) }, (code) => {
-      setCollectionEvent(r, code);
-      const filled = applyEvent(r, findEvent(code, events));
-      eventNote = { id: r.id, text: t('Linked to the new collection event {code}.', { code }) + (filled.length ? ' ' + t('Filled from the collection event: {what}', { what: filled.map(fieldLabel).join(', ') }) : '') };
-      afterCatalogue();
-    });
   });
   const pos = $('cap-pos') as HTMLInputElement;
   const applyPos = () => {
@@ -531,6 +573,96 @@ function renderCaptivity(r: FieldRecord) {
       } else setCollection(r, { [k]: el.value });
     }),
   );
+}
+
+// the collection event: a known code gives the site; a new one can be made from the record
+// (where it was made, or where its specimen was collected, and when)
+function eventsDatalist(id: string) {
+  return `<datalist id="${id}">${events.map((e) => `<option value="${esc(e.code)}">${esc([e.collection.locality, e.collection.date].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>`;
+}
+
+function wireEventRow(r: FieldRecord) {
+  const evIn = $('cap-event') as HTMLInputElement;
+  evIn.addEventListener('change', () => {
+    if (!setCollectionEvent(r, evIn.value)) return;
+    const filled = applyEvent(r, findEvent(collectionEventOf(r), events));
+    eventNote = filled.length ? { id: r.id, text: t('Filled from the collection event: {what}', { what: filled.map(fieldLabel).join(', ') }) } : null;
+    renderCaptivity(r);
+  });
+  evIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') evIn.blur();
+  });
+  const evSave = document.getElementById('cap-event-save');
+  evSave?.addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed code
+  evSave?.addEventListener('click', () => {
+    setCollectionEvent(r, evIn.value);
+    const code = collectionEventOf(r).trim();
+    if (!code) return;
+    if (findEvent(code, events)) return void evManager.show(code);
+    // a new event, started from what this record says about where it was collected
+    void evManager.show(null, { ...eventSeed([r]), code });
+  });
+  document.getElementById('cap-event-new')?.addEventListener('click', () => {
+    // a new event (automatic code) started from this record; once saved, the record carries its code
+    void evManager.show(null, eventSeed([r]), (code) => {
+      setCollectionEvent(r, code);
+      const filled = applyEvent(r, findEvent(code, events));
+      eventNote = { id: r.id, text: t('Linked to the new collection event {code}.', { code }) + (filled.length ? ' ' + t('Filled from the collection event: {what}', { what: filled.map(fieldLabel).join(', ') }) : '') };
+      afterCatalogue();
+    });
+  });
+}
+
+// ---------------------------------------------------------------- several records at once
+let groupNote = '';
+const pickedRecords = () => state.pairs.filter((p) => state.picked.has(p.record.id)).map((p) => p.record);
+
+function renderGroup() {
+  const rs = pickedRecords();
+  const sum = linkSummary(rs);
+  const one = sum.length === 1 ? sum[0].code : '';
+  const box = $('dock-group');
+  box.innerHTML = `<p class="dock-kicker">${esc(t('Several recordings'))}</p>
+    <h2>${esc(t('{n} recordings selected', { n: rs.length }))}</h2>
+    <p class="taxon">${esc(t('Ctrl-click (⌘-click on a Mac) adds or removes a recording, Shift-click takes a range, Ctrl+A all those in the list. Esc clears the selection.'))}</p>
+    <div class="species-box">
+      <p class="label">${esc(t('Collection event'))}</p>
+      <p class="taxon">${sum.map((x) => (x.code ? `<b>${esc(x.code)}</b>: ${x.n}` : esc(t('no event: {n}', { n: x.n })))).join(' · ')}</p>
+      <div class="row"><input id="grp-event" type="text" spellcheck="false" list="dl-grp-events" value="${esc(one)}" placeholder="CHL-20240103-01" />
+        <button type="button" class="btn small" id="grp-link">${esc(t('Link them all'))}</button></div>
+      ${eventsDatalist('dl-grp-events')}
+      <div class="row"><button type="button" class="btn small" id="grp-new" title="${esc(t("Their positions become the event's points, and their times its start and end; once saved, they are all linked to it"))}">${esc(t('New collection event from these…'))}</button>
+        ${sum.some((x) => x.code) ? `<button type="button" class="btn small ghost" id="grp-unlink">${esc(t('Remove their link'))}</button>` : ''}</div>
+      ${groupNote ? `<p class="taxon">${esc(groupNote)}</p>` : ''}
+    </div>`;
+  const input = $('grp-event') as HTMLInputElement;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') link();
+  });
+  const link = () => {
+    const code = input.value.trim().replace(/\s+/g, ' ');
+    if (!code) return input.focus();
+    const known = findEvent(code, events);
+    const n = linkRecords(rs, known ? known.code : code, events);
+    groupNote =
+      t('{n} recording(s) linked to {code}.', { n, code: known ? known.code : code }) +
+      (known ? '' : ' ' + t('There is no collection event {code} yet: make it to give them its site and dates.', { code }));
+    afterCatalogue();
+  };
+  $('grp-link').addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed code
+  $('grp-link').addEventListener('click', link);
+  document.getElementById('grp-unlink')?.addEventListener('click', () => {
+    const n = linkRecords(rs, '', events);
+    groupNote = t('The link to a collection event was removed from {n} recording(s); what it filled in stays.', { n });
+    afterCatalogue();
+  });
+  $('grp-new').addEventListener('click', () => {
+    void evManager.show(null, eventSeed(rs), (code) => {
+      const n = linkRecords(rs, code, events);
+      groupNote = t('{n} recording(s) linked to the new collection event {code}.', { n, code });
+      afterCatalogue();
+    });
+  });
 }
 
 // ---------------------------------------------------------------- species and taxonomy (GBIF)

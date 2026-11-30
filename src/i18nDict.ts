@@ -368,6 +368,18 @@ const es: D = {
   "automatic — type to choose your own": "automático — escribe para elegir el tuyo",
   "Take the start and end from the points' times": "Tomar el inicio y el fin de las horas de los puntos",
   "from the points' times — type to set your own": "de las horas de los puntos — escribe para poner las tuyas",
+  "Several recordings": "Varias grabaciones",
+  "{n} recordings selected": "{n} grabaciones seleccionadas",
+  "Ctrl-click (⌘-click on a Mac) adds or removes a recording, Shift-click takes a range, Ctrl+A all those in the list. Esc clears the selection.": "Ctrl-clic (⌘-clic en un Mac) agrega o quita una grabación, Mayús-clic toma un rango, Ctrl+A todas las de la lista. Esc borra la selección.",
+  "no event: {n}": "sin evento: {n}",
+  "Link them all": "Vincular todas",
+  "Their positions become the event's points, and their times its start and end; once saved, they are all linked to it": "Sus posiciones pasan a ser los puntos del evento, y sus horas su inicio y fin; al guardarlo, todas quedan vinculadas a él",
+  "New collection event from these…": "Nuevo evento de colecta con estas…",
+  "Remove their link": "Quitar su vínculo",
+  "{n} recording(s) linked to {code}.": "{n} grabación(es) vinculada(s) a {code}.",
+  "There is no collection event {code} yet: make it to give them its site and dates.": "Aún no existe el evento de colecta {code}: créelo para darles su sitio y fechas.",
+  "The link to a collection event was removed from {n} recording(s); what it filled in stays.": "Se quitó el vínculo a un evento de colecta de {n} grabación(es); lo que este completó se mantiene.",
+  "{n} recording(s) linked to the new collection event {code}.": "{n} grabación(es) vinculada(s) al nuevo evento de colecta {code}.",
 };
 
 const it: D = {
@@ -735,6 +747,18 @@ const it: D = {
   "automatic — type to choose your own": "automatico — scrivi per sceglierne uno tuo",
   "Take the start and end from the points' times": "Prendi inizio e fine dagli orari dei punti",
   "from the points' times — type to set your own": "dagli orari dei punti — scrivi per impostare i tuoi",
+  "Several recordings": "Più registrazioni",
+  "{n} recordings selected": "{n} registrazioni selezionate",
+  "Ctrl-click (⌘-click on a Mac) adds or removes a recording, Shift-click takes a range, Ctrl+A all those in the list. Esc clears the selection.": "Ctrl-clic (⌘-clic su un Mac) aggiunge o toglie una registrazione, Maiusc-clic prende un intervallo, Ctrl+A tutte quelle dell'elenco. Esc annulla la selezione.",
+  "no event: {n}": "senza evento: {n}",
+  "Link them all": "Collegarle tutte",
+  "Their positions become the event's points, and their times its start and end; once saved, they are all linked to it": "Le loro posizioni diventano i punti dell'evento, e i loro orari il suo inizio e la sua fine; una volta salvato, sono tutte collegate a esso",
+  "New collection event from these…": "Nuovo evento di raccolta da queste…",
+  "Remove their link": "Togliere il collegamento",
+  "{n} recording(s) linked to {code}.": "{n} registrazione/i collegata/e a {code}.",
+  "There is no collection event {code} yet: make it to give them its site and dates.": "L'evento di raccolta {code} non esiste ancora: crealo per dare loro il suo luogo e le sue date.",
+  "The link to a collection event was removed from {n} recording(s); what it filled in stays.": "Il collegamento a un evento di raccolta è stato tolto da {n} registrazione/i; ciò che aveva compilato resta.",
+  "{n} recording(s) linked to the new collection event {code}.": "{n} registrazione/i collegata/e al nuovo evento di raccolta {code}.",
 };
 
 const pt: D = {
@@ -1102,6 +1126,18 @@ const pt: D = {
   "automatic — type to choose your own": "automático — digite para escolher o seu",
   "Take the start and end from the points' times": "Tomar o início e o fim dos horários dos pontos",
   "from the points' times — type to set your own": "dos horários dos pontos — digite para definir os seus",
+  "Several recordings": "Várias gravações",
+  "{n} recordings selected": "{n} gravações selecionadas",
+  "Ctrl-click (⌘-click on a Mac) adds or removes a recording, Shift-click takes a range, Ctrl+A all those in the list. Esc clears the selection.": "Ctrl-clique (⌘-clique num Mac) adiciona ou remove uma gravação, Shift-clique pega um intervalo, Ctrl+A todas as da lista. Esc limpa a seleção.",
+  "no event: {n}": "sem evento: {n}",
+  "Link them all": "Vincular todas",
+  "Their positions become the event's points, and their times its start and end; once saved, they are all linked to it": "As posições delas viram os pontos do evento, e os horários o início e o fim; ao salvá-lo, todas ficam vinculadas a ele",
+  "New collection event from these…": "Novo evento de coleta com estas…",
+  "Remove their link": "Remover o vínculo",
+  "{n} recording(s) linked to {code}.": "{n} gravação(ões) vinculada(s) a {code}.",
+  "There is no collection event {code} yet: make it to give them its site and dates.": "Ainda não existe o evento de coleta {code}: crie-o para dar a elas o local e as datas.",
+  "The link to a collection event was removed from {n} recording(s); what it filled in stays.": "O vínculo a um evento de coleta foi removido de {n} gravação(ões); o que ele preencheu permanece.",
+  "{n} recording(s) linked to the new collection event {code}.": "{n} gravação(ões) vinculada(s) ao novo evento de coleta {code}.",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };
