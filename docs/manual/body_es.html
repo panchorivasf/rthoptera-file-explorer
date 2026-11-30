@@ -187,9 +187,10 @@
     CHL_Contulmo-Biobio_20261120_211405.jpg       imagen del mapa, si la hay
     CHL_Contulmo-Biobio_20261120_211405_note.m4a  nota de voz, si la hay</code></pre>
 <ul>
-<li><b>Opciones</b>: corregir la hora dentro de las copias WAV (activado por defecto); exportar también los registros sin audio (solo metadatos).</li>
+<li><b>Opciones</b>: corregir la hora dentro de las copias WAV (activado por defecto).</li>
+<li><b>Registros a exportar</b>: los registros sin identificación de especie y los registros sin posición se exportan salvo que los desmarques (para exportar solo grabaciones identificadas o solo georreferenciadas); los registros sin audio, solo si los marcas. Se muestra cuántos hay de cada uno y cuántos registros exporta la elección.</li>
 <li>Una carpeta de registro que ya existe en el destino se <b>omite</b>, nunca se sobrescribe: exportar de nuevo solo añade lo nuevo.</li>
-<li>El resultado lista cada registro exportado y los que no se pudieron exportar.</li>
+<li>Cuando todo se exporta, el diálogo se cierra y un mensaje breve (con un enlace a la carpeta) desaparece solo. Si un registro no se pudo exportar, o su carpeta ya existía, el diálogo queda abierto y los lista uno por uno.</li>
 </ul>
 <p>El JSON es el registro tal como lo escribió Rthoptera Field, con estos cambios: <code>sound_file</code> nombra el WAV exportado, <code>recorder_file</code> conserva el nombre original de la grabadora, la imagen del mapa y la nota de voz reciben sus nuevos nombres, y un bloque <code>ingest</code> deja constancia del proceso (apéndice).</p>
 <p>A partir de la cabecera del WAV, cada JSON exportado recibe también el formato del archivo de sonido: <code>sound_bit_depth</code> (16, 24, 32…), <code>sound_sample_format</code> (<code>pcm</code>, o <code>float</code> para archivos de 32 bits en coma flotante como los de la ZOOM F3) y <code>sound_channels</code>. Rthoptera Desk los muestra en las columnas Profundidad de bits, Formato de muestra y Canales.</p>

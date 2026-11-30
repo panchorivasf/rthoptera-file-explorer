@@ -187,9 +187,10 @@
     CHL_Contulmo-Biobio_20261120_211405.jpg       immagine della mappa, se c'è
     CHL_Contulmo-Biobio_20261120_211405_note.m4a  nota vocale, se c'è</code></pre>
 <ul>
-<li><b>Opzioni</b>: correggere l'ora nelle copie WAV (attiva per impostazione predefinita); esportare anche le registrazioni senza audio (solo metadati).</li>
+<li><b>Opzioni</b>: correggere l'ora nelle copie WAV (attiva per impostazione predefinita).</li>
+<li><b>Registrazioni da esportare</b>: le registrazioni senza identificazione della specie e quelle senza posizione vengono esportate a meno che tu non le deselezioni (per esportare solo registrazioni identificate o solo georeferenziate); quelle senza audio solo se le selezioni. Viene mostrato quante ce ne sono di ciascun tipo e quante registrazioni esporta la scelta.</li>
 <li>Una cartella di registrazione già presente nella destinazione viene <b>saltata</b>, mai sovrascritta: esportare di nuovo aggiunge solo le novità.</li>
-<li>Il risultato elenca ogni registrazione esportata e quelle che non è stato possibile esportare.</li>
+<li>Quando tutto è esportato, la finestra si chiude e un breve messaggio (con un collegamento alla cartella) scompare da solo. Se una registrazione non si è potuta esportare, o la sua cartella c'era già, la finestra resta aperta e le elenca una per una.</li>
 </ul>
 <p>Il JSON è la registrazione come l'ha scritta Rthoptera Field, con queste modifiche: <code>sound_file</code> indica il WAV esportato, <code>recorder_file</code> conserva il nome originale del registratore, l'immagine della mappa e la nota vocale ricevono i nuovi nomi, e un blocco <code>ingest</code> documenta il processo (appendice).</p>
 <p>Dall'intestazione del WAV, ogni JSON esportato riceve anche il formato del file audio: <code>sound_bit_depth</code> (16, 24, 32…), <code>sound_sample_format</code> (<code>pcm</code>, oppure <code>float</code> per i file a 32 bit in virgola mobile come quelli dello ZOOM F3) e <code>sound_channels</code>. Rthoptera Desk li mostra nelle colonne Profondità di bit, Formato dei campioni e Canali.</p>

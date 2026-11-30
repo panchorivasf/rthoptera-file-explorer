@@ -149,7 +149,11 @@
           <h2 data-i18n>Export for Rthoptera Desk</h2>
           <p class="hint" id="export-summary"></p>
           <label class="check" data-i18n><input type="checkbox" id="opt-fix-tz" checked /> Correct the recording time inside the WAV copies when the recorder's time zone was off</label>
-          <label class="check" data-i18n><input type="checkbox" id="opt-no-audio" /> Also export records without audio (metadata only)</label>
+          <p class="label" data-i18n>Records to export</p>
+          <label class="check"><input type="checkbox" id="opt-no-species" checked /> <span data-i18n>Records without a species ID</span> <span class="muted" id="cnt-no-species"></span></label>
+          <label class="check"><input type="checkbox" id="opt-no-position" checked /> <span data-i18n>Records without a position</span> <span class="muted" id="cnt-no-position"></span></label>
+          <label class="check"><input type="checkbox" id="opt-no-audio" /> <span data-i18n>Records without audio (metadata only)</span> <span class="muted" id="cnt-no-audio"></span></label>
+          <p class="hint" id="export-count"></p>
           <p class="hint" data-i18n>Originals are never changed: files are copied into one folder per record. A record folder that already exists in the destination is skipped.</p>
           <ul class="results" id="export-results"></ul>
           <div class="dialog-actions">
@@ -159,6 +163,8 @@
         </form>
       </dialog>
     </div>
+    <!-- a short message that goes away by itself (e.g. after an export) -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

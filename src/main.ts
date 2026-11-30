@@ -2,7 +2,7 @@ import 'leaflet/dist/leaflet.css';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, readRangeBase64, scanFolder, wavExcerpt } from './api';
 import { completeRecords, gapsOf } from './complete';
-import { planExport } from './exportPlan';
+import { planExport, exportable, hasPosition, hasSpecies } from './exportPlan';
 import { LANGS, Lang, applyTranslations, getLang, onLanguageChange, setLanguage, t } from './i18n';
 import { createMap, pinState } from './mapView';
 import { DEFAULT_FORMAT, NameFormat, NameToken, TOKEN_LABEL, loadFormat, nameFor, saveFormat, uniqueNames } from './naming';
@@ -930,6 +930,49 @@ $('complete-go').addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------- export dialog
+// the export options as chosen in the dialog
+function exportOptions() {
+  return {
+    includeWithoutAudio: ($('opt-no-audio') as HTMLInputElement).checked,
+    includeWithoutSpecies: ($('opt-no-species') as HTMLInputElement).checked,
+    includeWithoutPosition: ($('opt-no-position') as HTMLInputElement).checked,
+    fixTimeZone: ($('opt-fix-tz') as HTMLInputElement).checked,
+  };
+}
+// how many records each option concerns, and how many the choice lets through
+function exportCount() {
+  const ps = state.pairs;
+  const n = (k: number) => (k ? '(' + k + ')' : '(0)');
+  $('cnt-no-species').textContent = n(ps.filter((p) => !hasSpecies(p)).length);
+  $('cnt-no-position').textContent = n(ps.filter((p) => !hasPosition(p)).length);
+  $('cnt-no-audio').textContent = n(ps.filter((p) => !p.wav).length);
+  const k = exportable(ps, exportOptions()).length;
+  $('export-count').innerHTML = `<b>${esc(t('{k} of {n} record(s) will be exported.', { k, n: ps.length }))}</b>`;
+  ($('export-go') as HTMLButtonElement).disabled = !k;
+}
+['opt-no-species', 'opt-no-position', 'opt-no-audio'].forEach((id) => $(id).addEventListener('change', exportCount));
+
+// a message at the bottom of the window that goes away by itself
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function toast(html: string, ms = 5000) {
+  const el = $('toast');
+  el.innerHTML = html;
+  el.hidden = false;
+  el.classList.remove('out');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add('out'); // fades (styles.css), then hides
+    toastTimer = setTimeout(() => (el.hidden = true), 600);
+  }, ms);
+}
+$('toast').addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest('a[data-open]') as HTMLElement | null;
+  if (a) {
+    e.preventDefault();
+    open(a.dataset.open!);
+  }
+});
+
 function exportSummary() {
   const withAudio = state.pairs.filter((p) => p.wav).length;
   const tz = state.pairs.filter((p) => p.wav && p.tzShiftH).length;
@@ -944,14 +987,14 @@ const exportMessage = (m: string) =>
 
 $('btn-export').addEventListener('click', () => {
   exportSummary();
+  exportCount();
   $('export-results').innerHTML = '';
   ($('export-dialog') as HTMLDialogElement).showModal();
 });
 $('export-go').addEventListener('click', async () => {
   const out = await pickFolder(t('Destination folder (for Rthoptera Desk)'), state.fieldRoots.at(-1) ? dirOf(state.fieldRoots.at(-1)!) : null);
   if (!out) return;
-  const opt = { includeWithoutAudio: ($('opt-no-audio') as HTMLInputElement).checked, fixTimeZone: ($('opt-fix-tz') as HTMLInputElement).checked };
-  const items = planExport(state.pairs, state.names, opt, new Date().toISOString());
+  const items = planExport(state.pairs, state.names, exportOptions(), new Date().toISOString());
   if (!items.length) {
     $('export-results').innerHTML = `<li>${esc(t('Nothing to export with these options.'))}</li>`;
     return;
@@ -962,10 +1005,18 @@ $('export-go').addEventListener('click', async () => {
   try {
     const res = await exportRecords(out, items);
     const ok = res.filter((r) => r.ok).length;
+    status('Exported {n} record(s) to {out}.', { n: ok, out });
+    if (ok === res.length) {
+      // all went well: the dialog closes, a message says so and goes away by itself
+      ($('export-dialog') as HTMLDialogElement).close();
+      go.disabled = false;
+      toast(`✓ ${esc(t('{n} record(s) exported to', { n: ok }))} <a href="#" data-open="${esc(out)}">${esc(out)}</a>`);
+      return;
+    }
+    // something could not be exported (or was there already): the dialog stays, with each one
     $('export-results').innerHTML =
       `<li><b>${esc(t('{ok} of {n} exported to', { ok, n: res.length }))}</b> <a href="#" data-open="${esc(out)}">${esc(out)}</a></li>` +
       res.map((r) => `<li class="${r.ok ? '' : 'warn'}">${esc(r.name)}: ${esc(exportMessage(r.message))}</li>`).join('');
-    status('Exported {n} record(s) to {out}.', { n: ok, out });
   } catch (e) {
     $('export-results').innerHTML = `<li class="warn">${esc(String(e))}</li>`;
   }

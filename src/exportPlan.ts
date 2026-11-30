@@ -18,7 +18,22 @@ export type ExportItem = { name: string; jsonText: string; files: ExportFile[] }
 export type ExportOptions = {
   includeWithoutAudio: boolean; // records with no WAV (metadata only)
   fixTimeZone: boolean; // correct the WAV copies' recording time when the recorder's zone was off
+  includeWithoutSpecies?: boolean; // records with no species ID (default: yes)
+  includeWithoutPosition?: boolean; // records with no coordinates (default: yes)
 };
+
+export const hasSpecies = (p: Pair) => !!p.record.species.trim();
+export const hasPosition = (p: Pair) => p.record.lat !== null && p.record.lon !== null;
+
+/** The records the options let through (the same choice planExport makes). */
+export function exportable(pairs: Pair[], opt: ExportOptions): Pair[] {
+  return pairs.filter(
+    (p) =>
+      (p.wav || opt.includeWithoutAudio) &&
+      (opt.includeWithoutSpecies !== false || hasSpecies(p)) &&
+      (opt.includeWithoutPosition !== false || hasPosition(p)),
+  );
+}
 
 const join = (dir: string, name: string) => dir.replace(/[\\/]+$/, '') + (dir.includes('\\') ? '\\' : '/') + name;
 const ext = (n: string) => (/\.[^.]+$/.exec(n)?.[0] ?? '').toLowerCase();
@@ -32,8 +47,7 @@ export function sampleFormat(code: number): string | null {
 
 export function planExport(pairs: Pair[], names: Map<string, string>, opt: ExportOptions, nowIso: string): ExportItem[] {
   const items: ExportItem[] = [];
-  for (const p of pairs) {
-    if (!p.wav && !opt.includeWithoutAudio) continue;
+  for (const p of exportable(pairs, opt)) {
     const r = p.record;
     const name = names.get(r.id)!;
     const files: ExportFile[] = [];

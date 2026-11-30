@@ -453,4 +453,25 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.deepEqual(knownSpecies({ getItem: () => 'not json', setItem() {} }), [], 'a damaged list is no list');
 }
 
+// --- which records the export takes: without a species, without a position (both in by default)
+{
+  const { exportable, planExport: plan } = req('./exportPlan.js');
+  const mk = (name, species, lat, wav = true) => {
+    const r = parseRecord(rec(name, '2026-11-20T21:14:05'));
+    r.id = name; r.species = species; r.raw.specimen.species = species;
+    r.lat = lat; r.lon = lat === null ? null : -73;
+    return { record: r, wav: wav ? { path: 'C:/' + name + '.wav', name: name + '.wav', format: 1, channels: 1, sampleRate: 48000, bits: 16, durationS: 1, bext: null, ixml: null, guano: null, error: null } : null, how: 'name', deltaS: 0, tzShiftH: 0, residualS: 0, issues: [] };
+  };
+  const ps = [mk('A', 'Gryllus sp.', -38), mk('B', '', -38), mk('C', 'Gryllus sp.', null), mk('D', '', null), mk('E', 'Gryllus sp.', -38, false)];
+  const ids = (o) => exportable(ps, { includeWithoutAudio: false, fixTimeZone: true, ...o }).map((p) => p.record.id).join('');
+  assert.equal(ids({}), 'ABCD', 'by default: everything with audio, as before');
+  assert.equal(ids({ includeWithoutSpecies: true, includeWithoutPosition: true }), 'ABCD');
+  assert.equal(ids({ includeWithoutSpecies: false }), 'AC', 'identified only');
+  assert.equal(ids({ includeWithoutPosition: false }), 'AB', 'georeferenced only');
+  assert.equal(ids({ includeWithoutSpecies: false, includeWithoutPosition: false }), 'A', 'both');
+  assert.equal(ids({ includeWithoutAudio: true, includeWithoutSpecies: false, includeWithoutPosition: false }), 'AE');
+  const names = new Map(ps.map((p) => [p.record.id, p.record.id]));
+  assert.deepEqual(plan(ps, names, { includeWithoutAudio: false, fixTimeZone: true, includeWithoutPosition: false }, 'now').map((i) => i.name), ['A', 'B'], 'the plan makes the same choice');
+}
+
 console.log('all explorer logic tests passed');

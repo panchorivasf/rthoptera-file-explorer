@@ -9,7 +9,6 @@ const es: D = {
   'Add recorder audio': 'Añadir audio de la grabadora',
   All: 'Todos',
   'All channels (mix)': 'Todos los canales (mezcla)',
-  'Also export records without audio (metadata only)': 'Exportar también los registros sin audio (solo metadatos)',
   Audio: 'Audio',
   'Audio of the selected record': 'Audio del registro seleccionado',
   'Audio:': 'Audio:',
@@ -237,6 +236,12 @@ const es: D = {
   "Voice note": "Nota de voz",
   "Species used before": "Especies usadas antes",
   "Remove from the list": "Quitar de la lista",
+  "Records to export": "Registros a exportar",
+  "Records without a species ID": "Registros sin identificación de especie",
+  "Records without a position": "Registros sin posición",
+  "Records without audio (metadata only)": "Registros sin audio (solo metadatos)",
+  "{k} of {n} record(s) will be exported.": "Se exportarán {k} de {n} registro(s).",
+  "{n} record(s) exported to": "{n} registro(s) exportado(s) a",
 };
 
 const it: D = {
@@ -245,7 +250,6 @@ const it: D = {
   'Add recorder audio': 'Aggiungi audio del registratore',
   All: 'Tutti',
   'All channels (mix)': 'Tutti i canali (mix)',
-  'Also export records without audio (metadata only)': 'Esporta anche le registrazioni senza audio (solo metadati)',
   Audio: 'Audio',
   'Audio of the selected record': 'Audio della registrazione selezionata',
   'Audio:': 'Audio:',
@@ -473,6 +477,12 @@ const it: D = {
   "Voice note": "Nota vocale",
   "Species used before": "Specie usate prima",
   "Remove from the list": "Rimuovi dalla lista",
+  "Records to export": "Registrazioni da esportare",
+  "Records without a species ID": "Registrazioni senza identificazione della specie",
+  "Records without a position": "Registrazioni senza posizione",
+  "Records without audio (metadata only)": "Registrazioni senza audio (solo metadati)",
+  "{k} of {n} record(s) will be exported.": "Verranno esportate {k} di {n} registrazione/i.",
+  "{n} record(s) exported to": "{n} registrazione/i esportata/e in",
 };
 
 const pt: D = {
@@ -481,7 +491,6 @@ const pt: D = {
   'Add recorder audio': 'Adicionar áudio do gravador',
   All: 'Todos',
   'All channels (mix)': 'Todos os canais (mixagem)',
-  'Also export records without audio (metadata only)': 'Exportar também os registros sem áudio (só metadados)',
   Audio: 'Áudio',
   'Audio of the selected record': 'Áudio do registro selecionado',
   'Audio:': 'Áudio:',
@@ -709,6 +718,12 @@ const pt: D = {
   "Voice note": "Nota de voz",
   "Species used before": "Espécies usadas antes",
   "Remove from the list": "Remover da lista",
+  "Records to export": "Registros a exportar",
+  "Records without a species ID": "Registros sem identificação de espécie",
+  "Records without a position": "Registros sem posição",
+  "Records without audio (metadata only)": "Registros sem áudio (só metadados)",
+  "{k} of {n} record(s) will be exported.": "{k} de {n} registro(s) serão exportados.",
+  "{n} record(s) exported to": "{n} registro(s) exportado(s) para",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };
