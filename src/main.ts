@@ -270,7 +270,7 @@ function renderDock() {
     fact(t('Place'), place ? esc(place) + lu('country', 'locality', 'country_iso3') : '') +
     fact(t('Position'), coords ? esc(coords) + lu('elevation_m') : '') +
     fact(t('Weather'), weather ? esc(weather) + lu('weather', 'cloud_cover_pct') : '') +
-    fact(t('Temperature'), r.tempC !== null ? esc(num(r.tempC) + ' °C') : '') +
+    fact(t('Temperature'), r.tempC !== null ? esc(num(r.tempC) + ' °C') + lu('temp_c') : '') +
     fact(t('Specimen'), esc(r.specimenId)) +
     fact(t('Recorder'), esc([r.recorder, r.microphone].filter(Boolean).join(' · '))) +
     fact(t('Recorder file'), esc(r.recorderFile ?? '')) +
@@ -682,10 +682,11 @@ function completeSummary() {
   const recs = state.pairs.map((p) => p.record);
   const gaps = recs.map((r) => gapsOf(r));
   const noPos = gaps.filter((g) => !g).length;
-  const n = (k: 'place' | 'elevation' | 'weather') => gaps.filter((g) => g && g[k]).length;
+  const n = (k: 'place' | 'elevation' | 'weather' | 'temperature') => gaps.filter((g) => g && g[k]).length;
   const noTaxon = recs.filter(needsTaxonomy).length;
   $('complete-summary').textContent =
     t('Missing: place in {p}, elevation in {e}, weather in {w} of {n} record(s).', { p: n('place'), e: n('elevation'), w: n('weather'), n: recs.length }) +
+    (n('temperature') ? ' ' + t('{n} record(s) have no temperature.', { n: n('temperature') }) : '') +
     (noPos ? ' ' + t('{n} record(s) have no coordinates and cannot be completed.', { n: noPos }) : '') +
     (noTaxon ? ' ' + t('{n} record(s) have a species without its order and family.', { n: noTaxon }) : '');
 }
@@ -719,12 +720,15 @@ const fieldLabel = (f: string) =>
     order: t('order'),
     family: t('family'),
     taxonomy: t('taxonomy (GBIF)'),
+    temp_c: t('temperature (estimate)'),
+    temperature: t('temperature'),
   })[f] ?? f;
 $('complete-go').addEventListener('click', async () => {
   const what = {
     place: ($('opt-c-place') as HTMLInputElement).checked,
     elevation: ($('opt-c-elev') as HTMLInputElement).checked,
     weather: ($('opt-c-weather') as HTMLInputElement).checked,
+    temperature: ($('opt-c-temp') as HTMLInputElement).checked,
   };
   const taxon = ($('opt-c-taxon') as HTMLInputElement).checked;
   const go = $('complete-go') as HTMLButtonElement;

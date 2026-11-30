@@ -5,7 +5,10 @@
 //  - country, 3-letter country code and locality ("place, region", as Field writes it):
 //    OpenStreetMap's Nominatim (at most one request a second, as its usage policy asks);
 //  - weather (cloud cover and conditions) at the record's own date and hour: Open-Meteo's
-//    historical weather, which Field cannot have offline.
+//    historical weather, which Field cannot have offline;
+//  - air temperature at that hour, from the same request, for records with none: an ESTIMATE
+//    (2 m above ground, for a grid cell several km wide; nights in valleys and microhabitats can
+//    differ by a few degrees), marked temperature_source = "open-meteo-history".
 //
 // Only empty fields are filled: what was typed or measured in the field is never replaced.
 // The values go into the record kept in memory (r.raw), so they reach the exported copies; the
@@ -17,7 +20,7 @@ import { iso3FromIso2 } from './iso';
 import type { FieldRecord } from './types';
 
 export type FetchJson = (url: string) => Promise<any>;
-export type What = { elevation: boolean; place: boolean; weather: boolean };
+export type What = { elevation: boolean; place: boolean; weather: boolean; temperature?: boolean };
 /** what one record is missing (and could be looked up: it has coordinates) */
 export type Gaps = What;
 export type Found = {
@@ -27,12 +30,14 @@ export type Found = {
   locality?: string;
   cloudPct?: number | null;
   weather?: string;
+  tempC?: number;
 };
 
 const SRC = {
   elevation: 'Open-Meteo elevation API (terrain model)',
   place: 'OpenStreetMap Nominatim',
   weather: 'Open-Meteo historical weather',
+  temperature: 'Open-Meteo historical weather (air temperature at 2 m, an estimate)',
 };
 
 const empty = (v: unknown) => v === null || v === undefined || v === '';
@@ -54,10 +59,12 @@ export function gapsOf(r: FieldRecord, nowMs = Date.now()): Gaps | null {
     place: !r.country || !r.locality || !r.countryIso3,
     // the weather of a moment: needs the record's time, and that moment must be past
     weather: empty(fr.cloud_cover_pct) && empty(fr.weather) && utc !== null && utc < nowMs,
+    // a temperature typed or measured (or read from a detector's note) is never replaced
+    temperature: r.tempC === null && utc !== null && utc < nowMs,
   };
 }
 
-export const anyGap = (g: Gaps | null) => !!g && (g.elevation || g.place || g.weather);
+export const anyGap = (g: Gaps | null) => !!g && (g.elevation || g.place || g.weather || !!g.temperature);
 
 // ---------------------------------------------------------------- weather words
 // WMO weather codes (as Open-Meteo gives them) in plain words — the same words Field writes
@@ -88,7 +95,7 @@ export function placeFromNominatim(j: any): { country: string; countryIso3: stri
 }
 
 /** Open-Meteo hourly answer -> the hour nearest utcMs: cloud cover and words. */
-export function weatherAt(j: any, utcMs: number): { cloudPct: number | null; weather: string } | null {
+export function weatherAt(j: any, utcMs: number): { cloudPct: number | null; weather: string; tempC: number | null } | null {
   const h = j && j.hourly;
   if (!h || !Array.isArray(h.time) || !h.time.length) return null;
   let best = -1;
@@ -105,9 +112,11 @@ export function weatherAt(j: any, utcMs: number): { cloudPct: number | null; wea
   if (best < 0 || bestD > 90 * 60000) return null;
   const c = h.cloud_cover?.[best];
   const w = h.weather_code?.[best];
+  const tc = h.temperature_2m?.[best];
   const cloudPct = typeof c === 'number' && isFinite(c) ? Math.round(c) : null;
   const weather = typeof w === 'number' ? weatherText(w) : '';
-  return cloudPct === null && !weather ? null : { cloudPct, weather };
+  const tempC = typeof tc === 'number' && isFinite(tc) ? Math.round(tc * 10) / 10 : null;
+  return cloudPct === null && !weather && tempC === null ? null : { cloudPct, weather, tempC };
 }
 
 // ---------------------------------------------------------------- lookups
@@ -122,7 +131,7 @@ export function placeUrl(lat: number, lon: number): string {
 }
 /** recent dates: the historical forecast (updated daily); older ones also in the reanalysis archive */
 export function weatherUrls(lat: number, lon: number, utcMs: number): string[] {
-  const q = `latitude=${fx(lat)}&longitude=${fx(lon)}&start_date=${day(utcMs)}&end_date=${day(utcMs)}&hourly=cloud_cover,weather_code&timezone=GMT`;
+  const q = `latitude=${fx(lat)}&longitude=${fx(lon)}&start_date=${day(utcMs)}&end_date=${day(utcMs)}&hourly=temperature_2m,cloud_cover,weather_code&timezone=GMT`;
   return [`https://historical-forecast-api.open-meteo.com/v1/forecast?${q}`, `https://archive-api.open-meteo.com/v1/archive?${q}`];
 }
 
@@ -145,7 +154,7 @@ export async function completeRecords(
   const gapMs = opt.placeGapMs ?? 1100;
   const todo = records
     .map((r) => ({ r, g: gapsOf(r, Date.parse(nowIso)) }))
-    .filter((x): x is { r: FieldRecord; g: Gaps } => !!x.g && ((what.elevation && x.g.elevation) || (what.place && x.g.place) || (what.weather && x.g.weather)));
+    .filter((x): x is { r: FieldRecord; g: Gaps } => !!x.g && ((what.elevation && x.g.elevation) || (what.place && x.g.place) || (what.weather && x.g.weather) || !!(what.temperature && x.g.temperature)));
   const found = new Map<string, Found>(todo.map((x) => [x.r.id, {}]));
   const failed = new Map<string, Set<string>>(todo.map((x) => [x.r.id, new Set()]));
   const total = todo.length;
@@ -188,7 +197,10 @@ export async function completeRecords(
         failed.get(r.id)!.add('place');
       }
     }
-    if (what.weather && g.weather) {
+    const wantWeather = what.weather && g.weather;
+    const wantTemp = !!what.temperature && g.temperature;
+    if (wantWeather || wantTemp) {
+      // one request gives both: the weather and the air temperature at the record's hour
       const utc = recordUtcMs(r)!;
       let w: ReturnType<typeof weatherAt> = null;
       for (const url of weatherUrls(r.lat!, r.lon!, utc)) {
@@ -199,8 +211,14 @@ export async function completeRecords(
         }
         if (w) break;
       }
-      if (w) Object.assign(found.get(r.id)!, w);
-      else failed.get(r.id)!.add('weather');
+      if (wantWeather) {
+        if (w && (w.cloudPct !== null || w.weather)) Object.assign(found.get(r.id)!, { cloudPct: w.cloudPct, weather: w.weather });
+        else failed.get(r.id)!.add('weather');
+      }
+      if (wantTemp) {
+        if (w && w.tempC !== null) found.get(r.id)!.tempC = w.tempC;
+        else failed.get(r.id)!.add('temperature');
+      }
     }
     done++;
     opt.onProgress?.(done, total);
@@ -249,6 +267,13 @@ export function applyFound(r: FieldRecord, f: Found, nowIso: string): string[] {
     fr.weather = f.weather;
     filled.push('weather');
     sources.weather = SRC.weather;
+  }
+  if (f.tempC !== undefined && r.tempC === null) {
+    const rs2 = (j.recording_session = j.recording_session || {});
+    r.tempC = rs2.temp_c = f.tempC;
+    fr.temperature_source = 'open-meteo-history'; // an estimate, told apart from a measured one
+    filled.push('temp_c');
+    sources.temp_c = SRC.temperature;
   }
   if (sources.cloud_cover_pct || sources.weather) fr.weather_source = 'open-meteo-history';
   if (filled.length) {

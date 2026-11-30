@@ -219,6 +219,10 @@ const es: D = {
   "No speech found in the recording.": "No se encontró voz en la grabación.",
   "Cancelled.": "Cancelado.",
   "Could not finish: {e}": "No se pudo terminar: {e}",
+  "Air temperature at the record's hour, for records without one (Open-Meteo history: an estimate)": "Temperatura del aire a la hora del registro, para los que no tienen (historial de Open-Meteo: una estimación)",
+  "temperature (estimate)": "temperatura (estimación)",
+  "temperature": "temperatura",
+  "{n} record(s) have no temperature.": "{n} registro(s) no tienen temperatura.",
 };
 
 const it: D = {
@@ -437,6 +441,10 @@ const it: D = {
   "No speech found in the recording.": "Nessuna voce trovata nella registrazione.",
   "Cancelled.": "Annullato.",
   "Could not finish: {e}": "Impossibile completare: {e}",
+  "Air temperature at the record's hour, for records without one (Open-Meteo history: an estimate)": "Temperatura dell'aria all'ora della registrazione, per quelle che non ce l'hanno (storico Open-Meteo: una stima)",
+  "temperature (estimate)": "temperatura (stima)",
+  "temperature": "temperatura",
+  "{n} record(s) have no temperature.": "{n} registrazione/i senza temperatura.",
 };
 
 const pt: D = {
@@ -655,6 +663,10 @@ const pt: D = {
   "No speech found in the recording.": "Nenhuma voz encontrada na gravação.",
   "Cancelled.": "Cancelado.",
   "Could not finish: {e}": "Não foi possível concluir: {e}",
+  "Air temperature at the record's hour, for records without one (Open-Meteo history: an estimate)": "Temperatura do ar na hora do registro, para os que não têm (histórico do Open-Meteo: uma estimativa)",
+  "temperature (estimate)": "temperatura (estimativa)",
+  "temperature": "temperatura",
+  "{n} record(s) have no temperature.": "{n} registro(s) sem temperatura.",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };

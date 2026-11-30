@@ -78,7 +78,9 @@
 <tr><td>País, código do país de 3 letras, localidade (“local, região”, como o Field escreve)</td><td>OpenStreetMap (Nominatim)</td><td><code>country</code>, <code>locality</code>, <code>country_iso3</code></td></tr>
 <tr><td>Altitude</td><td>Open-Meteo, modelo de terreno (a mesma fonte que o Field usa)</td><td><code>elevation_m</code>, com <code>elevation_source</code> = <code>dem</code></td></tr>
 <tr><td>Nebulosidade e tempo na data e hora do registro</td><td>Open-Meteo, histórico do tempo</td><td><code>cloud_cover_pct</code>, <code>weather</code>, com <code>weather_source</code> = <code>open-meteo-history</code></td></tr>
+<tr><td>Temperatura do ar na data e hora do registro, para os que não têm</td><td>Open-Meteo, histórico do tempo (temperatura a 2 m)</td><td><code>temp_c</code>, com <code>temperature_source</code> = <code>open-meteo-history</code></td></tr>
 </table>
+<div class="warn">Uma temperatura buscada é uma <b>estimativa</b>: o ar a 2 m do chão, para uma célula de vários quilômetros. Em vales em noites limpas, sob o dossel ou perto do chão pode diferir alguns graus do que um termômetro junto ao inseto que canta marcaria. A sua origem a distingue no Rthoptera Desk (coluna Temperature source), e uma temperatura digitada, medida ou lida da nota de um detector nunca é substituída.</div>
 <ul>
 <li><b>Só os campos vazios são preenchidos.</b> O que foi digitado ou medido em campo nunca é substituído.</li>
 <li><b>Os originais não são alterados.</b> Os valores vão para os registros mantidos pelo aplicativo e, daí, para as cópias exportadas. Eles ficam até <b>Limpar</b> ou até fechar o aplicativo: complete e exporte na mesma sessão.</li>

@@ -136,7 +136,7 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
     });
   const now = Date.parse('2026-11-29T12:00:00Z');
   const r1 = bare('A', -38.0123, -73.2201);
-  assert.deepEqual(gapsOf(r1, now), { elevation: true, place: true, weather: true });
+  assert.deepEqual(gapsOf(r1, now), { elevation: true, place: true, weather: true, temperature: false }, 'a typed temperature (18 °C) is not looked up');
   assert.equal(gapsOf(bare('B', null, null), now), null, 'no coordinates: nothing can be looked up');
   assert.equal(gapsOf(r1, Date.parse('2026-11-19T00:00:00Z')).weather, false, 'no weather for a moment still to come');
   const typedWx = bare('C', -38.0123, -73.2201, { weather: 'Rain' });
@@ -147,8 +147,8 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(placeFromNominatim({ error: 'Unable to geocode' }), null);
 
   const hourly = { hourly: { time: ['2026-11-20T16:00', '2026-11-20T17:00', '2026-11-20T18:00'], cloud_cover: [10, 64, 90], weather_code: [1, 3, 61] } };
-  assert.deepEqual(weatherAt(hourly, Date.parse('2026-11-20T17:30:05Z')), { cloudPct: 90, weather: 'Rain' }, 'nearest hour (17:30:05 -> 18:00)');
-  assert.deepEqual(weatherAt(hourly, Date.parse('2026-11-20T17:20:00Z')), { cloudPct: 64, weather: 'Overcast' });
+  assert.deepEqual(weatherAt(hourly, Date.parse('2026-11-20T17:30:05Z')), { cloudPct: 90, weather: 'Rain', tempC: null }, 'nearest hour (17:30:05 -> 18:00)');
+  assert.deepEqual(weatherAt(hourly, Date.parse('2026-11-20T17:20:00Z')), { cloudPct: 64, weather: 'Overcast', tempC: null });
   assert.equal(weatherAt({ hourly: { time: [], cloud_cover: [] } }, 0), null);
 
   // three records at one spot (one Nominatim request), one already with a typed elevation
@@ -189,6 +189,32 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   // no network: nothing filled, every lookup reported
   const off = await completeRecords([bare('G', 1, 2)], { place: true, elevation: true, weather: true }, async () => { throw new Error('offline'); }, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
   assert.deepEqual(off[0], { id: 'D:/in/G/G.json', filled: [], failed: ['elevation', 'place', 'weather'] });
+
+  // the air temperature at the record's hour, for records without one (an estimate)
+  const hourlyT = { hourly: { time: ['2026-11-20T17:00', '2026-11-20T18:00'], temperature_2m: [13.44, 12.16], cloud_cover: [64, 90], weather_code: [3, 61] } };
+  assert.deepEqual(weatherAt(hourlyT, Date.parse('2026-11-20T17:50:00Z')), { cloudPct: 90, weather: 'Rain', tempC: 12.2 });
+  assert.deepEqual(weatherAt({ hourly: { time: ['2026-11-20T18:00'], temperature_2m: [9.04] } }, Date.parse('2026-11-20T18:00:00Z')), { cloudPct: null, weather: '', tempC: 9 }, 'a temperature alone is an answer');
+  const noTemp = (r) => { r.tempC = null; r.raw.recording_session.temp_c = null; return r; };
+  const noT = noTemp(bare('H', -38.0123, -73.2201));
+  const typedT = bare('I', -38.0123, -73.2201);
+  typedT.tempC = 14.5; typedT.raw.recording_session.temp_c = 14.5;
+  assert.equal(gapsOf(typedT, now).temperature, false, 'a measured temperature is never looked up');
+  const urls = [];
+  const fakeT = async (url) => { urls.push(url); return hourlyT; };
+  const outT = await completeRecords([noT, typedT], { place: false, elevation: false, weather: true, temperature: true }, fakeT, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
+  assert.ok(urls.every((u) => u.includes('hourly=temperature_2m,cloud_cover,weather_code')), 'weather and temperature in one request');
+  assert.equal(urls.length, 2, 'one request per record (the second record only needed its weather)');
+  assert.ok(outT[0].filled.includes('temp_c'));
+  assert.equal(noT.tempC, 12.2);
+  assert.equal(noT.raw.recording_session.temp_c, 12.2, 'written into the record that is exported');
+  assert.equal(noT.raw.field_record.temperature_source, 'open-meteo-history', 'marked as an estimate');
+  assert.match(noT.raw.field_record.completed_online.sources.temp_c, /estimate/);
+  assert.equal(typedT.tempC, 14.5, 'the measured temperature stays');
+  assert.ok(!outT[1].filled.includes('temp_c'));
+  // only the temperature asked: the weather is left alone
+  const onlyT = noTemp(bare('J', -38.0123, -73.2201));
+  await completeRecords([onlyT], { place: false, elevation: false, weather: false, temperature: true }, fakeT, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
+  assert.deepEqual([onlyT.tempC, onlyT.raw.field_record.weather], [12.2, undefined]);
 }
 
 // --- GUANO (bat detectors: Wildlife Acoustics Echo Meter), from a real Echo Meter Touch 2 Pro file
