@@ -6,6 +6,8 @@
 <li>Abre uma pasta de registros do Rthoptera Field — pastas de registros ou os arquivos <code>.zip</code> que o Field compartilha — e uma ou mais pastas de áudio do gravador.</li>
 <li><b>Pareia</b> cada registro com seu arquivo WAV: pelo nome do arquivo do gravador que o Field salvou para a tomada, ou pela hora.</li>
 <li>Lê os arquivos de <b>detectores de morcegos</b> como o Echo Meter da Wildlife Acoustics, que trazem seus próprios metadados (GUANO): cada um vira um registro próprio, com sua hora, posição e gravador (seção 5.5).</li>
+<li>Permite digitar a <b>espécie</b> de cada registro e a verifica no <b>GBIF</b>, que acrescenta a ordem e a família e sugere a grafia correta ou o nome aceito (seção 5.6).</li>
+<li>Transforma a <b>voz em texto</b> neste computador: notas de voz e palavras ditas ao gravador durante uma tomada (seção 5.7).</li>
 <li>Mostra os registros em um <b>mapa</b> e cada gravação como <b>espectrograma</b> com sua forma de onda, para ouvi-la e verificá-la.</li>
 <li>Sinaliza o que precisa de atenção: um gravador com o <b>fuso horário</b> errado, um relógio defasado, áudio faltando, arquivos sem registro.</li>
 <li><b>Completa</b> o que o Field não conseguiu buscar sem sinal — o nome do local, a altitude e o tempo na data e hora do próprio registro — a partir das coordenadas de cada registro (seção 5.4).</li>
@@ -26,7 +28,7 @@
 <p>A interface está disponível em inglês, espanhol, italiano e português: escolha o idioma no seletor 🌐 no canto superior direito. A escolha é lembrada. Seja qual for o idioma, os arquivos que o aplicativo escreve (campos do JSON e seus valores) estão sempre em inglês, para serem lidos da mesma forma em qualquer lugar, como no Rthoptera Desk.</p>
 
 <h1 id="c2">2. Instalação</h1>
-<p>No Windows, execute o instalador <code>Rthoptera File Explorer_0.3.0_x64-setup.exe</code> (ou o <code>.msi</code>). O aplicativo não precisa de conexão com a internet, exceto para os blocos do mapa e para <b>Completar dados faltantes</b> (seção 5.4).</p>
+<p>No Windows, execute o instalador <code>Rthoptera File Explorer_0.4.0_x64-setup.exe</code> (ou o <code>.msi</code>). O aplicativo não precisa de conexão com a internet, exceto para os blocos do mapa e para <b>Completar dados faltantes</b> (seção 5.4).</p>
 <p>Para executá-lo a partir do código-fonte: instale o Node.js 20 ou mais recente, o Rust e os pré-requisitos do Tauri 2; depois, na pasta do projeto, <code>npm install</code> e <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Testar sem seus dados.</b> O projeto inclui uma sessão de exemplo (<code>node scripts/make-sample.mjs</code> grava <code>sample/field</code> e <code>sample/card</code>): abra a primeira com <b>Abrir pasta do Field</b> e adicione a segunda com <b>Adicionar áudio do gravador</b>.</div>
 
@@ -58,6 +60,7 @@
 <tr><td><b>Painel do registro</b> (direita)</td><td>O registro selecionado: nome de exportação, avisos, hora, local, posição, temperatura, espécie, gravador, formato do áudio, a hora escrita no WAV, como foi pareado, a tomada, as notas, a nota de voz e um link para a pasta do registro.</td></tr>
 <tr><td><b>Barra de áudio</b> (embaixo)</td><td>Reproduzir/pausar, parar, velocidade, canal, tempo mostrado; o espectrograma, a forma de onda de toda a seção e o eixo de tempo (capítulo 8).</td></tr>
 </table>
+<p>Os marcadores que se sobreporiam são agrupados num círculo numerado, colorido pelo estado mais urgente entre eles (laranja se algum precisa ser conferido, vermelho se algum não tem áudio). Ao aproximar o mapa os grupos se abrem; marcadores no mesmo ponto exato se abrem em leque ao clicar no grupo. Um registro escolhido na lista sai do seu grupo.</p>
 
 <h1 id="c5">5. Abrir dados</h1>
 <h2 id="s5-1">5.1 Registros do Rthoptera Field</h2>
@@ -96,6 +99,26 @@
 <li>O arquivo <code>.kml</code> que o Echo Meter exporta não é necessário: tudo o que ele contém já está nos arquivos WAV.</li>
 </ul>
 
+<h2 id="s5-6">5.6 Espécie e taxonomia (GBIF)</h2>
+<p>O painel do registro tem um campo <b>Espécie</b>: digite ou corrija ali o nome (<i>Gênero espécie</i>). Os nomes que usam a espécie são atualizados na hora. <b>Verificar no GBIF</b> procura o nome na taxonomia de referência do GBIF e mostra o que encontrou, por exemplo <i>Gryllus bimaculatus De Geer, 1773</i> · Insecta › Orthoptera › Gryllidae.</p>
+<ul>
+<li>O registro recebe a <b>ordem</b> e a <b>família</b>, com a chave do táxon no GBIF.</li>
+<li><b>O nome que você digitou nunca é substituído sozinho.</b> Um erro de grafia (<i>Grylus</i>) ou o nome aceito de um sinônimo (<i>Acheta assimilis</i> → <i>Gryllus assimilis</i>) são oferecidos com um botão <b>Usar</b>.</li>
+<li>Nomes deixados em aberto de propósito ficam como foram digitados: <i>Polycleptis sp.</i> ainda recebe família e ordem a partir do gênero, e <i>cf.</i> ou <i>aff.</i> são mantidos.</li>
+<li><b>Completar dados faltantes…</b> tem a opção <b>Ordem e família da espécie (GBIF)</b>, que faz isso para todos os registros com espécie e sem taxonomia (uma consulta por nome distinto; a espécie nunca é alterada).</li>
+</ul>
+<p>Como os valores buscados on-line, o que você digita aqui vai para as cópias exportadas; os registros originais não são alterados. Digite, verifique e exporte na mesma sessão.</p>
+
+<h2 id="s5-7">5.7 Voz em texto</h2>
+<p>O quadro <b>Voz</b> do painel do registro transforma palavras faladas em texto, <b>neste computador</b>. Na primeira vez, escolha um modelo (recomenda-se o Whisper <i>base</i>; o <i>small</i> é mais preciso e mais lento) e clique em <b>Baixar o modelo</b>: ele é baixado uma vez e guardado neste computador. Nada mais é enviado a lugar nenhum.</p>
+<ul>
+<li><b>Transcrever a nota de voz</b>: a nota de voz gravada com o Rthoptera Field, ou a que um Echo Meter guarda dentro do seu WAV.</li>
+<li><b>Procurar voz na gravação</b>: escuta a gravação inteira procurando palavras faladas — o nome de uma espécie ou um comentário dito ao gravador durante a tomada — e transcreve só os trechos em que alguém fala (assim o modelo nunca inventa texto a partir do som dos insetos). Gravações longas são escutadas alguns minutos por vez; enquanto trabalha, o botão cancela.</li>
+<li>Escolha o idioma falado, ou deixe que seja detectado.</li>
+<li>Cada transcrição aparece num quadro editável, com seu tempo na gravação; corrija-a ou remova-a. Ao exportar, as transcrições são acrescentadas às notas do registro (“Voice note: …”, “Spoken at 0:03: …”) e chegam assim à coluna Field notes do Rthoptera Desk.</li>
+</ul>
+<div class="note">O modelo de detecção é o mesmo do Rthoptera Desk (Silero VAD), e os modelos de transcrição são os mesmos arquivos Whisper, assim os dois programas ouvem a mesma coisa.</div>
+
 <h1 id="c6">6. Como registros e arquivos de áudio são pareados</h1>
 <h2 id="s6-1">6.1 Ordem de pareamento</h2>
 <ol>
@@ -129,7 +152,7 @@
 <li><b>▶ / ⏸</b> reproduz ou pausa, <b>■</b> para; a velocidade (0,25× a 2×) desacelera os cantos agudos. Clique ou arraste sobre a forma de onda para mover o cursor de reprodução.</li>
 <li><b>Canal</b>: uma faixa de um arquivo multifaixa (com os nomes dados pelo gravador), ou todas mixadas.</li>
 <li><b>Tempo mostrado</b>: <i>Todos</i> mostra toda a seção; 30, 10, 5 ou 2 s aproximam a vista e seguem o cursor.</li>
-<li>Arquivos longos são carregados de 60 s em 60 s: <b>◀ ▶</b> passam para a parte anterior ou posterior.</li>
+<li>O espectrograma mostra a gravação na sua própria taxa de amostragem: uma gravação de morcegos a 384 kHz aparece até 192 kHz. Arquivos longos são carregados por seções (60 s, ou menos segundos em taxas de amostragem muito altas): <b>◀ ▶</b> passam para a parte anterior ou seguinte.</li>
 </ul>
 
 <h1 id="c9">9. Nomes</h1>
@@ -163,6 +186,7 @@
 </ul>
 <p>O JSON é o registro como o Rthoptera Field o escreveu, com estas mudanças: <code>sound_file</code> indica o WAV exportado, <code>recorder_file</code> mantém o nome original do gravador, a imagem do mapa e a nota de voz recebem seus novos nomes, e um bloco <code>ingest</code> documenta o processo (apêndice).</p>
 <p>A partir do cabeçalho do WAV, cada JSON exportado recebe também o formato do arquivo de som: <code>sound_bit_depth</code> (16, 24, 32…), <code>sound_sample_format</code> (<code>pcm</code>, ou <code>float</code> para arquivos de 32 bits em ponto flutuante como os do ZOOM F3) e <code>sound_channels</code>. O Rthoptera Desk os mostra nas colunas Profundidade de bits, Formato de amostra e Canais.</p>
+<p>O bloco do espécime traz também a taxonomia verificada no GBIF (<code>order</code>, <code>family</code>, <code>gbif_key</code>, <code>gbif_name</code>, <code>gbif_match</code>), e o bloco field_record a voz transcrita (<code>voice_note_text</code>, <code>spoken_notes</code>), que também é acrescentada às notas.</p>
 
 <h1 id="c11">11. Solução de problemas</h1>
 <table class="plain">

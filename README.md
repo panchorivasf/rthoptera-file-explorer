@@ -22,7 +22,7 @@ them on a map and as spectrograms, and exports them — named the way you choose
 - **Pairs** every record with its WAV: the phone's own recording; the recorder's file name
   saved by Field, checked against the time (recorder counters repeat); or the time alone.
 - **Map** of the records (map / satellite), coloured by state: paired, to be checked, no audio.
-- **Spectrogram**, waveform and time axis of each recording; channel choice (multitrack files,
+- **Spectrogram** at the recording's own sample rate (a 384 kHz bat recording up to 192 kHz), waveform and time axis of each recording; channel choice (multitrack files,
   with the recorder's track names), zoom, playback speed.
 - **Checks**: a recorder set to the wrong **time zone** (the WAV and the record differ by whole
   hours), drifting clocks, missing audio, WAVs with no record.
@@ -36,6 +36,12 @@ them on a map and as spectrograms, and exports them — named the way you choose
   the session (Route mode, notes) pair with the files by time. Voice notes, which Echo Meter keeps
   inside the WAV, are played and exported as `name_note.wav`; a temperature typed into the note
   (`temp 11.5°C`, `t52F`) becomes the record's temperature.
+- **Species and taxonomy**: type each record's species in the record panel and check it against
+  GBIF, which adds the order and family and offers a corrected spelling or the accepted name of a
+  synonym (never applied without asking). Complete missing data does it for every record at once.
+- **Speech to text, on this computer**: Field's voice notes, Echo Meter's, and words spoken into the
+  recorder during a take, found and transcribed (Silero VAD + Whisper, the same models as Rthoptera
+  Desk; the model is downloaded once). The text is editable and goes into the notes on export.
 - **Exports** one folder per record — `name.json`, `name.wav`, `name.jpg`, `name_note.m4a` —
   with one name built from labels you choose (country code, locality, date, time, temperature,
   species, specimen ID, take number, recorder file name, own text). When the recorder's time
@@ -54,10 +60,10 @@ Installers for **Windows**, **macOS** (Apple Silicon and Intel) and **Linux** ar
 ## Manual
 
 The user manual, in four languages:
-[English](docs/Rthoptera_File_Explorer_User_Manual_v0.3.0.pdf) ·
-[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.3.0.pdf) ·
-[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.3.0.pdf) ·
-[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.3.0.pdf).
+[English](docs/Rthoptera_File_Explorer_User_Manual_v0.4.0.pdf) ·
+[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.4.0.pdf) ·
+[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.4.0.pdf) ·
+[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.4.0.pdf).
 The recommended field-to-Desk workflow is summarised in [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## Build from source

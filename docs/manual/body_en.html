@@ -6,6 +6,8 @@
 <li>Opens a folder of Rthoptera Field records — record folders or the <code>.zip</code> files Field shares — and one or more folders of recorder audio.</li>
 <li><b>Pairs</b> every record with its WAV file: by the recorder's file name that Field saved for the take, or by time.</li>
 <li>Reads the files of <b>bat detectors</b> such as the Wildlife Acoustics Echo Meter, which carry their own metadata (GUANO): each becomes a record of its own, with its time, position and recorder (section 5.5).</li>
+<li>Lets you type each record's <b>species</b> and checks it against <b>GBIF</b>, which adds its order and family and suggests a corrected spelling or the accepted name (section 5.6).</li>
+<li>Turns <b>speech into text</b> on this computer: voice notes, and words spoken into the recorder during a take (section 5.7).</li>
 <li>Shows the records on a <b>map</b> and each recording as a <b>spectrogram</b> with its waveform, to listen to it and check it.</li>
 <li>Flags what needs attention: a recorder set to the wrong <b>time zone</b>, a drifting clock, missing audio, files without a record.</li>
 <li><b>Completes</b> what Field could not look up without signal — the place name, the elevation and the weather at the record's own date and hour — from each record's coordinates (section 5.4).</li>
@@ -26,7 +28,7 @@
 <p>The interface is available in English, Spanish, Italian and Portuguese: choose the language with the 🌐 selector at the top right. The choice is remembered. Whatever the language, the files the application writes (JSON fields and their values) are always in English, so they read the same everywhere — as in Rthoptera Desk.</p>
 
 <h1 id="c2">2. Installation</h1>
-<p>On Windows, run the installer <code>Rthoptera File Explorer_0.3.0_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles and for <b>Complete missing data</b> (section 5.4).</p>
+<p>On Windows, run the installer <code>Rthoptera File Explorer_0.4.0_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles and for <b>Complete missing data</b> (section 5.4).</p>
 <p>To run it from the source code: install Node.js 20 or newer, Rust and the Tauri 2 prerequisites; then, in the project folder, <code>npm install</code> and <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Trying it without your data.</b> The project includes a sample session (<code>node scripts/make-sample.mjs</code> writes <code>sample/field</code> and <code>sample/card</code>): open the first with <b>Open Field folder</b> and add the second with <b>Add recorder audio</b>.</div>
 
@@ -58,6 +60,7 @@
 <tr><td><b>Record panel</b> (right)</td><td>The selected record: export name, warnings, time, place, position, temperature, species, recorder, audio format, the time written in the WAV, how it was paired, the take, the notes, the voice note and a link to the record's folder.</td></tr>
 <tr><td><b>Audio bar</b> (bottom)</td><td>Play/pause, stop, speed, channel, time shown; the spectrogram, the waveform of the whole section and the time axis (chapter 8).</td></tr>
 </table>
+<p>Pins that would overlap are grouped into a numbered circle, coloured by the most urgent state among them (orange if any needs checking, red if any has no audio). Zooming in opens the groups; pins at the very same spot fan out when their group is clicked. A record chosen in the list is brought out of its group.</p>
 
 <h1 id="c5">5. Opening data</h1>
 <h2 id="s5-1">5.1 Rthoptera Field records</h2>
@@ -96,6 +99,26 @@
 <li>The <code>.kml</code> file that Echo Meter exports is not needed: everything it holds is already in the WAV files.</li>
 </ul>
 
+<h2 id="s5-6">5.6 Species and taxonomy (GBIF)</h2>
+<p>The record panel has a <b>Species</b> field: type or correct the name there (<i>Genus species</i>). Names that use the species follow at once. <b>Check with GBIF</b> looks the name up in the GBIF backbone taxonomy and shows what it found, for example <i>Gryllus bimaculatus De Geer, 1773</i> · Insecta › Orthoptera › Gryllidae.</p>
+<ul>
+<li>The record gets the <b>order</b> and the <b>family</b>, with GBIF's key for the taxon.</li>
+<li><b>The name you typed is never replaced by itself.</b> A misspelling (<i>Grylus</i>) or the accepted name of a synonym (<i>Acheta assimilis</i> → <i>Gryllus assimilis</i>) is offered with a <b>Use it</b> button.</li>
+<li>Names left open on purpose stay as typed: <i>Polycleptis sp.</i> still gets its family and order from the genus, and <i>cf.</i> or <i>aff.</i> are kept.</li>
+<li><b>Complete missing data…</b> has the option <b>Order and family of the species (GBIF)</b>, which does this for every record with a species and no taxonomy yet (one request per distinct name; the species is never changed).</li>
+</ul>
+<p>Like the values looked up online, what you type here goes into the exported copies; the original records are not changed. Type, check and export in the same session.</p>
+
+<h2 id="s5-7">5.7 Speech to text</h2>
+<p>The record panel's <b>Speech</b> box turns spoken words into text, <b>on this computer</b>. The first time, choose a model (Whisper <i>base</i> is recommended; <i>small</i> is more accurate and slower) and press <b>Download the model</b>: it is downloaded once and kept on this computer. Nothing else is sent anywhere.</p>
+<ul>
+<li><b>Transcribe the voice note</b>: the voice note recorded with Rthoptera Field, or the one an Echo Meter keeps inside its WAV.</li>
+<li><b>Find speech in the recording</b>: listens to the whole recording for spoken words — a species name or a comment said into the recorder during the take — and transcribes only the stretches where someone speaks (so the model never invents text from insect sound). Long recordings are listened to a few minutes at a time; the button cancels while it runs.</li>
+<li>Choose the language spoken, or let it be detected.</li>
+<li>Each transcript appears in an editable box, with its time in the recording; correct it or remove it. On export the transcripts are added to the record's notes (“Voice note: …”, “Spoken at 0:03: …”), so they reach Rthoptera Desk's Field notes column.</li>
+</ul>
+<div class="note">The detection model is the same as Rthoptera Desk's (Silero VAD), and the transcription models are the same Whisper files, so both programs hear the same thing.</div>
+
 <h1 id="c6">6. How records and audio files are paired</h1>
 <h2 id="s6-1">6.1 Pairing order</h2>
 <ol>
@@ -129,7 +152,7 @@
 <li><b>▶ / ⏸</b> play or pause, <b>■</b> stops; the speed (0.25× to 2×) slows down high-pitched songs. Click or drag on the waveform to move the playhead.</li>
 <li><b>Channel</b>: one track of a multitrack file (with the names the recorder gave them), or all mixed.</li>
 <li><b>Time shown</b>: <i>All</i> shows the whole section; 30, 10, 5 or 2 s zoom in and follow the playhead.</li>
-<li>Long files are loaded 60 s at a time: <b>◀ ▶</b> move to the earlier or later part.</li>
+<li>The spectrogram shows the recording at its own sample rate: a 384 kHz bat recording is shown up to 192 kHz. Long files are loaded a section at a time (60 s, or fewer seconds at very high sample rates): <b>◀ ▶</b> move to the earlier or later part.</li>
 </ul>
 
 <h1 id="c9">9. Names</h1>
@@ -163,6 +186,7 @@
 </ul>
 <p>The JSON is the record as Rthoptera Field wrote it, with these changes: <code>sound_file</code> names the exported WAV, <code>recorder_file</code> keeps the recorder's original name, the map image and voice note get their new names, and an <code>ingest</code> block records the process (appendix).</p>
 <p>From the WAV header, every exported JSON also gets the sound file's format: <code>sound_bit_depth</code> (16, 24, 32…), <code>sound_sample_format</code> (<code>pcm</code>, or <code>float</code> for 32-bit float files such as those of the ZOOM F3) and <code>sound_channels</code>. Rthoptera Desk shows them as the Bit depth, Sample format and Channels columns.</p>
+<p>The specimen block also carries the taxonomy checked against GBIF (<code>order</code>, <code>family</code>, <code>gbif_key</code>, <code>gbif_name</code>, <code>gbif_match</code>), and the field record the transcribed speech (<code>voice_note_text</code>, <code>spoken_notes</code>), which is also added to the notes.</p>
 
 <h1 id="c11">11. Troubleshooting</h1>
 <table class="plain">

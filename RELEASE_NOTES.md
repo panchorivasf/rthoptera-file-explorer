@@ -1,33 +1,31 @@
-## Rthoptera File Explorer 0.3.0
+## Rthoptera File Explorer 0.4.0
 
-**Bat detector files (Echo Meter, GUANO).** Bat detectors such as Wildlife Acoustics' Echo Meter
-Touch write their metadata into each WAV file, in a block called GUANO: the date and time with the
-UTC offset, the GPS position and elevation, the make, model and serial number, and the species
-identification. Add their folder with **Add recorder audio**, as for any recorder:
+**Speech to text, on this computer.** The record panel's new **Speech** box turns spoken words into
+text without sending anything anywhere (the model is downloaded once, when you ask):
 
-- A file that no Field record claims becomes **a record of its own**, made from its GUANO metadata
-  and marked "own metadata (GUANO)". It is on the map, **Complete missing data…** adds the
-  country, locality and weather, and it is exported with the others, in Rthoptera Field's format.
-- Field records made during the session (Route mode, notes) are **paired by time** with the
-  detector's files.
-- **Voice notes**, which Echo Meter keeps inside the WAV file itself, are played in the record
-  panel and exported next to the recording as `name_note.wav`, like Field's own voice notes.
-- A **temperature typed into the detector's note** — `temp 11.5°C`, `t11.5C`, `tmp 52F` — becomes
-  the record's temperature, converted to °C (`temperature_source: "note"`). The note is kept.
-- A hand-written species ID goes into the species, an automatic one into the notes; "No ID" is
-  ignored. The whole GUANO text is kept in the exported JSON (`field_record.guano`).
-- The `.kml` that Echo Meter exports is not needed: everything in it is already in the WAVs.
+- **Transcribe the voice note**: the voice note recorded with Rthoptera Field, or the one an Echo
+  Meter keeps inside its WAV.
+- **Find speech in the recording**: listens to the whole recording for words said into the
+  recorder during the take (a species name, a comment) and transcribes only those stretches, so
+  the model never invents text from insect sound. Long recordings are read a few minutes at a time.
+- Each transcript is editable, with its time in the recording, and is added to the notes on export
+  ("Voice note: …", "Spoken at 0:03: …"), so it reaches Rthoptera Desk's Field notes column.
+- The same models as Rthoptera Desk: Silero VAD (bundled) and Whisper (tiny, base or small).
 
-**Sound file format in the export.** Every exported JSON now carries the format the WAV header
-states: `sound_bit_depth` (16, 24, 32…), `sound_sample_format` (`pcm`, or `float` for 32-bit float
-files such as those of the ZOOM F3) and `sound_channels`. Rthoptera Desk shows them as the Bit
-depth, Sample format and Channels columns.
+**Species and taxonomy (GBIF).** Type or correct each record's species in the record panel, and
+**Check with GBIF**: the record gets the order and family, with GBIF's key for the taxon. A
+misspelling or the accepted name of a synonym is offered, never applied without asking; names left
+open on purpose (*Polycleptis sp.*, *cf.*) are kept. **Complete missing data…** can do it for every
+record at once. Rthoptera Desk shows them as the Order, Family and GBIF taxon key columns.
 
 **Also**
 
-- WAV files whose odd-sized blocks are not padded — as Echo Meter writes them — are now read
-  correctly to the end.
-- Manual: new section 5.5 and updates to chapters 6, 10 and the appendix, in English, Spanish,
+- The spectrogram shows a recording at its own sample rate: a 384 kHz bat recording now reaches
+  192 kHz instead of stopping at 24 kHz.
+- The waveform is drawn as audio editors draw it (peak envelope with an RMS core), taller.
+- Map pins stand upright with their tip on the place, and pins close together are grouped into a
+  numbered circle coloured by the most urgent state inside.
+- Manual: new sections 5.6 and 5.7 and updates to chapters 4, 8 and 10, in English, Spanish,
   Italian and Portuguese.
 
 **Downloads**
