@@ -366,6 +366,8 @@ const es: D = {
   "Linked to the new collection event {code}.": "Vinculado al nuevo evento de colecta {code}.",
   "Make the code automatically: country, start date, number": "Hacer el código automáticamente: país, fecha de inicio, número",
   "automatic — type to choose your own": "automático — escribe para elegir el tuyo",
+  "Take the start and end from the points' times": "Tomar el inicio y el fin de las horas de los puntos",
+  "from the points' times — type to set your own": "de las horas de los puntos — escribe para poner las tuyas",
 };
 
 const it: D = {
@@ -731,6 +733,8 @@ const it: D = {
   "Linked to the new collection event {code}.": "Collegata al nuovo evento di raccolta {code}.",
   "Make the code automatically: country, start date, number": "Crea il codice automaticamente: paese, data di inizio, numero",
   "automatic — type to choose your own": "automatico — scrivi per sceglierne uno tuo",
+  "Take the start and end from the points' times": "Prendi inizio e fine dagli orari dei punti",
+  "from the points' times — type to set your own": "dagli orari dei punti — scrivi per impostare i tuoi",
 };
 
 const pt: D = {
@@ -1096,6 +1100,8 @@ const pt: D = {
   "Linked to the new collection event {code}.": "Vinculado ao novo evento de coleta {code}.",
   "Make the code automatically: country, start date, number": "Fazer o código automaticamente: país, data de início, número",
   "automatic — type to choose your own": "automático — digite para escolher o seu",
+  "Take the start and end from the points' times": "Tomar o início e o fim dos horários dos pontos",
+  "from the points' times — type to set your own": "dos horários dos pontos — digite para definir os seus",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };

@@ -10,7 +10,7 @@ import { eventsFromCsv } from './catalogue';
 import { placeFromNominatim, placeUrl } from './complete';
 import { shape, type Kind, type Pt } from './eventGeo';
 import { renderEventImage } from './eventMapImage';
-import { autoCode, cleanDateTime, derived, emptyEvent, fileBase, fromJson, toJson, type EventFile } from './eventsStore';
+import { autoCode, cleanDateTime, datesFromTimes, derived, emptyEvent, fileBase, fromJson, toJson, type EventFile, type EvPt } from './eventsStore';
 import { recordFromGuano } from './guano';
 import { t } from './i18n';
 import { iso3FromName } from './iso';
@@ -143,10 +143,12 @@ export function createEventsManager(h: ManagerHooks) {
     const size =
       d.lengthM !== null ? t('Transect length: {v}', { v: fmtM(d.lengthM) }) : d.areaM2 !== null ? t('Area: {v}', { v: fmtArea(d.areaM2) }) : d.flat ? t('the points are on a line: no area') : '';
     const linked = curOld ? h.linkedCount(curOld) : 0;
+    const timed = !!datesFromTimes(e.points);
+    const datesNote = e.datesFromPoints && timed ? `<span class="ev-auto">${esc(t("from the points' times — type to set your own"))}</span>` : '';
     box.innerHTML = `
       <div class="ev-form">
         <label>${esc(t('Code'))}<span class="ev-code"><input id="ev-code" type="text" spellcheck="false" value="${esc(e.code)}" placeholder="CHL-20261002-01" /><button type="button" class="btn small ghost" id="ev-code-auto" title="${esc(t('Make the code automatically: country, start date, number'))}">↻</button></span>${codeAuto ? `<span class="ev-auto">${esc(t('automatic — type to choose your own'))}</span>` : ''}</label>
-        <label>${esc(t('Start (date and time)'))}<input id="ev-start" type="text" value="${esc(e.start.replace('T', ' '))}" placeholder="2026-10-02 21:00" /></label>
+        <label>${esc(t('Start (date and time)'))}<span class="ev-code"><input id="ev-start" type="text" value="${esc(e.start.replace('T', ' '))}" placeholder="2026-10-02 21:00" />${timed ? `<button type="button" class="btn small ghost ev-dates-auto" title="${esc(t("Take the start and end from the points' times"))}">↻</button>` : ''}</span>${datesNote}</label>
         <label>${esc(t('End (date and time)'))}<input id="ev-end" type="text" value="${esc(e.end.replace('T', ' '))}" placeholder="2026-10-02 23:30" /></label>
         <label>${esc(t('Locality'))}<input id="ev-locality" type="text" value="${esc(e.locality)}" /></label>
         <label>${esc(t('Country'))}<input id="ev-country" type="text" value="${esc(e.country)}" /></label>
@@ -243,9 +245,16 @@ export function createEventsManager(h: ManagerHooks) {
         el.classList.toggle('bad', v === null);
         if (v === null) return;
         e[k] = v;
+        e.datesFromPoints = false; // a date typed by hand stays as typed
+        document.getElementById('ev-start')?.closest('label')?.querySelector('.ev-auto')?.remove();
         markDirty();
         refreshAuto(); // the date in an automatic code follows the start
       });
+    document.querySelector('.ev-dates-auto')?.addEventListener('click', () => {
+      e.datesFromPoints = true;
+      refreshDates();
+      renderEditor();
+    });
     document.querySelectorAll<HTMLInputElement>('input[name=ev-kind]').forEach((r) =>
       r.addEventListener('change', () => {
         e.kind = r.value as Kind;
@@ -292,8 +301,24 @@ export function createEventsManager(h: ManagerHooks) {
 
   function changedPoints(fit = false) {
     markDirty();
+    refreshDates();
     drawMap(fit);
     stats();
+  }
+
+  /** While the dates follow the points: the earliest and latest time among them. */
+  function refreshDates() {
+    if (!cur || !cur.datesFromPoints) return;
+    const d = datesFromTimes(cur.points);
+    if (!d || (d.start === cur.start && d.end === cur.end)) return; // no timed point left: dates kept
+    cur.start = d.start;
+    cur.end = d.end;
+    const s = document.getElementById('ev-start') as HTMLInputElement | null;
+    const en = document.getElementById('ev-end') as HTMLInputElement | null;
+    if (s) s.value = d.start.replace('T', ' ');
+    if (en) en.value = d.end.replace('T', ' ');
+    markDirty();
+    refreshAuto(); // an automatic code follows the start
   }
 
   // ------------------------------------------------------------ the map
@@ -329,7 +354,7 @@ export function createEventsManager(h: ManagerHooks) {
       }).addTo(layer!);
       m.on('dragend', () => {
         const ll = m.getLatLng();
-        e.points[i] = { lat: ll.lat, lon: L.Util.wrapNum(ll.lng, [-180, 180], true) };
+        e.points[i] = { ...e.points[i], lat: ll.lat, lon: L.Util.wrapNum(ll.lng, [-180, 180], true) }; // moved: same times
         changedPoints();
       });
       m.on('contextmenu', () => {
@@ -356,6 +381,7 @@ export function createEventsManager(h: ManagerHooks) {
     try {
       const scan = await scanFolder(p);
       const found: { pt: Pt; ms: number | null }[] = [];
+      const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16); // wall-clock, as read
       for (const f of scan.records) {
         const r = parseRecord(f);
         if (r && r.lat !== null && r.lon !== null) found.push({ pt: { lat: r.lat, lon: r.lon }, ms: r.startNaiveMs });
@@ -370,18 +396,22 @@ export function createEventsManager(h: ManagerHooks) {
       }
       // in time order (a transect is walked); the same spot twice in a row counts once
       found.sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0));
-      const pts: Pt[] = [];
+      // each point keeps the times of the records it stands for (the earliest, and the latest)
+      const pts: EvPt[] = [];
       for (const f of found) {
         const last = pts[pts.length - 1];
-        if (!last || Math.abs(last.lat - f.pt.lat) > 1e-6 || Math.abs(last.lon - f.pt.lon) > 1e-6) pts.push(f.pt);
+        const tt = f.ms !== null ? iso(f.ms) : undefined;
+        if (last && Math.abs(last.lat - f.pt.lat) <= 1e-6 && Math.abs(last.lon - f.pt.lon) <= 1e-6) {
+          if (tt) last.t2 = tt; // in time order: the latest so far
+          continue;
+        }
+        pts.push(tt ? { ...f.pt, t: tt } : { ...f.pt });
       }
       cur.points.push(...pts);
-      // the times give the event's start and end, when not set yet
-      const times = found.map((f) => f.ms).filter((m): m is number => m !== null);
-      const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16); // wall-clock, as read
-      if (times.length && !cur.start) cur.start = iso(Math.min(...times));
-      if (times.length && !cur.end) cur.end = iso(Math.max(...times));
+      // no dates yet: they follow the points from now on
+      if (!cur.start && !cur.end) cur.datesFromPoints = true;
       dirty = true;
+      refreshDates();
       refreshAuto();
       setMsg(t('{n} point(s) taken from {k} position(s) in {path}.', { n: pts.length, k: found.length, path: p }));
       renderEditor();

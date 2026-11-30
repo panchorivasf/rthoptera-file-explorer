@@ -7,6 +7,26 @@ import { derived, eventDate, type EventFile } from './eventsStore';
 
 const TILE_URL = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 const ATTRIBUTION = 'Imagery © Esri, Maxar, Earthstar Geographics';
+// Esri says where it has imagery: {"data":[1]} for a tile that exists, [0] where it would only send
+// its grey "Map data not yet available" picture (often at the closest zooms outside cities)
+const TILEMAP_URL = (z: number, x: number, y: number) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/${z}/${y}/${x}/1/1`;
+const MAX_ZOOM = 18; // closer than this, even a tiny event shows almost nothing around it
+
+/** The closest zoom (from `z` down) at which Esri has imagery at `q`; `z` if it cannot be asked. */
+async function imageryZoom(q: Pt, z: number): Promise<number> {
+  for (let zz = z; zz > Math.max(1, z - 6); zz--) {
+    const p = project(q, zz);
+    try {
+      const r = await fetch(TILEMAP_URL(zz, Math.floor(p.x / TILE), Math.floor(p.y / TILE)), { mode: 'cors' });
+      if (!r.ok) return zz;
+      const j = await r.json();
+      if (!Array.isArray(j?.data) || j.data[0] !== 0) return zz; // imagery there (or no clear answer)
+    } catch {
+      return zz; // offline or refused: keep the zoom planned
+    }
+  }
+  return Math.max(1, z - 6);
+}
 
 async function tile(z: number, x: number, y: number): Promise<ImageBitmap | null> {
   const n = 2 ** z;
@@ -28,7 +48,9 @@ const fmtArea = (a: number) => (a >= 1e6 ? (a / 1e6).toFixed(2) + ' km²' : a >=
 export async function renderEventImage(e: EventFile, labels: { length: string; area: string; points: string }, w = 1600, h = 1000): Promise<string> {
   if (!e.points.length) throw new Error('no points');
   const d = derived(e);
-  const z = fitZoom(e.points, w, h, 19);
+  // the closest zoom that holds the whole event, where Esri really has imagery at its centre
+  const centre = d.centroid ?? e.points[0];
+  const z = await imageryZoom(centre, fitZoom(e.points, w, h, MAX_ZOOM));
   // the view: centred on the points' bounding box
   const xy = e.points.map((q) => project(q, z));
   const cx = (Math.min(...xy.map((p) => p.x)) + Math.max(...xy.map((p) => p.x))) / 2;

@@ -685,6 +685,20 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(S.fromJson('not json'), null);
   assert.deepEqual(['2026-10-02', '2026-10-02 21:00', '2026-10-02T21:00', '', '02/10/2026', '2026-10-02 25:00'].map(S.cleanDateTime), ['2026-10-02', '2026-10-02T21:00', '2026-10-02T21:00', '', null, null]);
   assert.equal(S.fileBase('NAH 01/2026:a'), 'NAH 01_2026_a');
+  // points that keep their records' times: the start and end follow them
+  const timed = [{ lat: -30.6, lon: -71.3, t: '2024-01-03T21:35' }, { lat: -30.61, lon: -71.31, t: '2024-01-03T21:50', t2: '2024-01-03T22:14' }, { lat: -30.62, lon: -71.32 }];
+  assert.deepEqual(S.datesFromTimes(timed), { start: '2024-01-03T21:35', end: '2024-01-03T22:14' }, 'earliest t, latest t2');
+  assert.deepEqual(S.datesFromTimes([timed[0], timed[2]]), { start: '2024-01-03T21:35', end: '2024-01-03T21:35' }, 'the later point removed: the end follows');
+  assert.equal(S.datesFromTimes([timed[2]]), null, 'no timed point: no dates');
+  const et = { ...S.emptyEvent('x'), code: 'T1', points: timed, start: '2024-01-03T21:35', end: '2024-01-03T22:14' };
+  const jt = JSON.parse(S.toJson(et));
+  assert.deepEqual(jt.points, [[-30.6, -71.3, '2024-01-03T21:35'], [-30.61, -71.31, '2024-01-03T21:50', '2024-01-03T22:14'], [-30.62, -71.32]]);
+  assert.equal(jt.dates_from_points, true);
+  assert.deepEqual(S.fromJson(S.toJson(et)).points, timed, 'times read back');
+  // an event saved before points had times: read as before, its dates not taken over
+  const old = S.fromJson(JSON.stringify({ format: 'rthoptera-collection-event', code: 'OLD', points: [[-30.6, -71.3]], start_local: '2024-01-03T20:00' }));
+  assert.deepEqual([old.points, old.datesFromPoints, old.start], [[{ lat: -30.6, lon: -71.3 }], false, '2024-01-03T20:00']);
+  assert.equal(S.fromJson(JSON.stringify({ format: 'rthoptera-collection-event', code: 'B', points: [[1, 2, 'not a date']] })).points[0].t, undefined, 'a bad time is dropped');
   // automatic codes: country, start date, the next number for them
   assert.equal(S.autoCode({ countryIso3: 'CHL', start: '2026-10-02T21:00', end: '' }, [], '2026-11-29'), 'CHL-20261002-01');
   assert.equal(S.autoCode({ countryIso3: 'CHL', start: '2026-10-02T21:00', end: '' }, ['CHL-20261002-01', 'chl-20261002-03', 'CHL-20261003-07', 'NAH-01'], '2026-11-29'), 'CHL-20261002-04', 'after the highest of that country and date');

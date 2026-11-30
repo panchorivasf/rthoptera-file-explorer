@@ -13,6 +13,10 @@ import type { Collection } from './captivity';
 
 export const FORMAT = 'rthoptera-collection-event';
 
+/** A point of an event; one taken from records keeps their times (local, "2024-01-03T21:35"):
+ * t the earliest, t2 the latest when several records were made at that spot. */
+export type EvPt = Pt & { t?: string; t2?: string };
+
 export type EventFile = {
   code: string;
   locality: string;
@@ -23,14 +27,22 @@ export type EventFile = {
   start: string; // local date and time, "2026-10-02T21:00" (or just a date)
   end: string;
   kind: Kind;
-  points: Pt[];
+  points: EvPt[];
+  // the start and end follow the points' times (until a date is typed by hand)
+  datesFromPoints: boolean;
   mapImage: string | null; // file name of the saved map view, next to the event
   createdUtc: string;
   updatedUtc: string;
 };
 
 export function emptyEvent(nowIso: string): EventFile {
-  return { code: '', locality: '', country: '', countryIso3: null, collector: '', notes: '', start: '', end: '', kind: 'points', points: [], mapImage: null, createdUtc: nowIso, updatedUtc: nowIso };
+  return { code: '', locality: '', country: '', countryIso3: null, collector: '', notes: '', start: '', end: '', kind: 'points', points: [], datesFromPoints: true, mapImage: null, createdUtc: nowIso, updatedUtc: nowIso };
+}
+
+/** The earliest and latest time among the points that have one; null when none has. */
+export function datesFromTimes(points: EvPt[]): { start: string; end: string } | null {
+  const ts = points.flatMap((q) => [q.t, q.t2]).filter((v): v is string => !!v).sort();
+  return ts.length ? { start: ts[0], end: ts[ts.length - 1] } : null;
 }
 
 /** What follows from the points: centroid, footprint, size, uncertainty. */
@@ -84,7 +96,9 @@ export function toJson(e: EventFile): string {
       end_local: e.end || null,
       event_date: eventDate(e) || null, // Darwin Core eventDate
       geometry_kind: e.kind, // points | transect | area
-      points: e.points.map((q) => [r6(q.lat), r6(q.lon)]), // [latitude, longitude], in order
+      // [latitude, longitude], in order; a point taken from records adds their time(s)
+      points: e.points.map((q) => (q.t ? (q.t2 && q.t2 !== q.t ? [r6(q.lat), r6(q.lon), q.t, q.t2] : [r6(q.lat), r6(q.lon), q.t]) : [r6(q.lat), r6(q.lon)])),
+      dates_from_points: e.datesFromPoints,
       centroid: d.centroid ? { latitude: r6(d.centroid.lat), longitude: r6(d.centroid.lon) } : null,
       footprint_wkt: d.footprintWkt, // Darwin Core footprintWKT (longitude first)
       footprint_geojson: d.footprintGeoJson,
@@ -110,8 +124,18 @@ export function fromJson(text: string): EventFile | null {
     return null;
   }
   if (!j || j.format !== FORMAT || typeof j.code !== 'string' || !j.code.trim()) return null;
-  const pts: Pt[] = Array.isArray(j.points)
-    ? j.points.filter((p: any) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map((p: number[]) => ({ lat: +p[0], lon: +p[1] }))
+  const time = (v: unknown) => (typeof v === 'string' && cleanDateTime(v) ? (cleanDateTime(v) as string) : undefined);
+  const pts: EvPt[] = Array.isArray(j.points)
+    ? j.points
+        .filter((p: any) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]))
+        .map((p: any[]) => {
+          const q: EvPt = { lat: +p[0], lon: +p[1] };
+          const t = time(p[2]);
+          const t2 = time(p[3]);
+          if (t) q.t = t;
+          if (t2) q.t2 = t2;
+          return q;
+        })
     : [];
   return {
     code: j.code.trim(),
@@ -124,6 +148,7 @@ export function fromJson(text: string): EventFile | null {
     end: s(j.end_local),
     kind: j.geometry_kind === 'transect' || j.geometry_kind === 'area' ? j.geometry_kind : 'points',
     points: pts,
+    datesFromPoints: j.dates_from_points === true,
     mapImage: s(j.map_image) || null,
     createdUtc: s(j.created_utc),
     updatedUtc: s(j.updated_utc),
