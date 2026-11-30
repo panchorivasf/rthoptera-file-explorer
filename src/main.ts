@@ -12,6 +12,7 @@ import { downloadModel, forgetModel, storedModel, type ModelSize } from './speec
 import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
 import { findSpokenNotes, transcribeVoiceNote } from './voice';
 import { clearManualPosition, formatLatLon, isManualPosition, parseLatLon, setPosition } from './position';
+import { forgetSpecies, rememberSpecies, speciesChoices } from './speciesMemory';
 import { applyTaxonomy, completeTaxonomy, gbifUrl, needsTaxonomy, parseMatch, setSpecies, type TaxonMatch } from './taxonomy';
 import { parseRecord } from './records';
 import { createSpectrogram, decodeAudioBase64, mimeForExt } from './spectrogram';
@@ -397,13 +398,25 @@ function taxonLine(r: FieldRecord): string {
   return `<p class="taxon">${esc(t('Order'))} <b>${esc(r.order || '—')}</b> · ${esc(t('Family'))} <b>${esc(r.family || '—')}</b>${sp.gbif_key ? ` <span class="muted">(GBIF ${esc(sp.gbif_key)})</span>` : ''}</p>`;
 }
 
+// the species already confirmed with GBIF, as buttons (the most recently used first)
+function speciesChips(r: FieldRecord): string {
+  const ks = speciesChoices(r.species);
+  if (!ks.length) return '';
+  return `<div class="chips" aria-label="${esc(t('Species used before'))}">${ks
+    .map(
+      (k) =>
+        `<button type="button" class="chip" data-known="${esc(k.name)}" title="${esc([k.match.scientificName, [k.match.order, k.match.family].filter(Boolean).join(' › ')].filter(Boolean).join(' · '))}"><i>${esc(k.name)}</i><span class="chip-x" data-forget title="${esc(t('Remove from the list'))}">×</span></button>`,
+    )
+    .join('')}</div>`;
+}
+
 function renderSpecies(r: FieldRecord) {
   const box = $('dock-species');
   const note = speciesNote && speciesNote.id === r.id ? speciesNote.html : '';
   box.innerHTML = `<p class="label">${esc(t('Species'))}</p>
     <div class="row"><input id="sp-input" type="text" spellcheck="false" placeholder="${esc(t('Genus species'))}" value="${esc(r.species)}" />
     <button type="button" class="btn small" id="sp-gbif">${esc(t('Check with GBIF'))}</button></div>
-    ${taxonLine(r)}${note}`;
+    ${speciesChips(r)}${taxonLine(r)}${note}`;
   const input = $('sp-input') as HTMLInputElement;
   input.addEventListener('change', () => speciesChanged(r, input.value));
   input.addEventListener('keydown', (e) => {
@@ -414,12 +427,35 @@ function renderSpecies(r: FieldRecord) {
   // stays in the field; checkSpecies takes the typed name itself.
   $('sp-gbif').addEventListener('mousedown', (e) => e.preventDefault());
   $('sp-gbif').addEventListener('click', () => void checkSpecies(r));
+  // a species already confirmed: one click sets it, with its taxonomy (no new GBIF request)
+  box.querySelectorAll<HTMLElement>('[data-known]').forEach((b) => {
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // as above
+    b.addEventListener('click', (e) => {
+      const name = b.dataset.known!;
+      if ((e.target as HTMLElement).closest('[data-forget]')) {
+        forgetSpecies(name);
+        renderSpecies(r);
+        return;
+      }
+      const k = speciesChoices('').find((x) => x.name === name);
+      speciesChanged(r, name);
+      if (k) {
+        applyTaxonomy(r, k.match, new Date().toISOString());
+        rememberSpecies(name, k.match); // to the front
+      }
+      speciesNote = null;
+      renderDock();
+    });
+  });
   box.querySelector('[data-use]')?.addEventListener('mousedown', (e) => e.preventDefault()); // as above
   box.querySelector('[data-use]')?.addEventListener('click', (e) => {
     const name = (e.currentTarget as HTMLElement).dataset.use!;
     const m = speciesMatch && speciesMatch.id === r.id ? speciesMatch.m : null;
     speciesChanged(r, name);
-    if (m) applyTaxonomy(r, m, new Date().toISOString());
+    if (m) {
+      applyTaxonomy(r, m, new Date().toISOString());
+      rememberSpecies(name, m);
+    }
     speciesNote = { id: r.id, html: `<p class="taxon">${esc(t('Species set to {name}.', { name }))}</p>` };
     renderDock();
   });
@@ -452,6 +488,8 @@ async function checkSpecies(r: FieldRecord) {
     } else {
       applyTaxonomy(r, m, new Date().toISOString());
       speciesMatch = { id: r.id, m };
+      // confirmed: offered as a button from now on (a misspelling only once corrected with Use it)
+      if (!m.suggestion) rememberSpecies(r.species, m);
       const how = { EXACT: t('exact match'), FUZZY: t('similar name'), HIGHERRANK: t('matched at {rank} level', { rank: t(m.rank.toLowerCase()) }) }[m.matchType];
       html =
         `<p class="taxon">✓ <i>${esc(m.scientificName)}</i> · ${esc([m.className, m.order, m.family].filter(Boolean).join(' › '))} <span class="muted">(${esc(how)}${m.status === 'SYNONYM' ? ', ' + esc(t('a synonym')) : ''})</span></p>` +
@@ -847,6 +885,24 @@ $('complete-go').addEventListener('click', async () => {
         { onProgress: (d, n) => (res.innerHTML = `<li>${esc(t('Looking up the species… {d} of {n} record(s)', { d, n }))}</li>`) },
       );
       for (const o of tx) {
+        // confirmed names join the buttons under the Species field (not a misspelling or a synonym)
+        const rec = o.filled.length ? state.pairs.find((p) => p.record.id === o.id)?.record : null;
+        const sp = rec && rec.raw && rec.raw.specimen;
+        if (rec && sp && sp.gbif_key && /^(EXACT|HIGHERRANK)$/.test(String(sp.gbif_match))) {
+          rememberSpecies(rec.species, {
+            matchType: sp.gbif_match,
+            status: 'ACCEPTED',
+            key: sp.gbif_key,
+            scientificName: sp.gbif_name || '',
+            rank: '',
+            kingdom: '',
+            className: '',
+            order: sp.order || '',
+            family: sp.family || '',
+            suggestion: null,
+            reason: null,
+          });
+        }
         const prev = out.find((x) => x.id === o.id);
         if (prev) {
           prev.filled.push(...o.filled);

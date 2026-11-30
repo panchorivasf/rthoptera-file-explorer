@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -431,6 +431,26 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   const g = parseRecord(rec('CHL_G_20220107_2220', '2022-01-07T22:20:26'));
   assert.equal(clearManualPosition(g), false);
   assert.ok(g.lat !== null);
+}
+
+// --- the species already confirmed, offered as buttons
+{
+  const { rememberSpecies, forgetSpecies, speciesChoices, knownSpecies } = req('./speciesMemory.js');
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const m = (order, family, key) => ({ matchType: 'EXACT', status: 'ACCEPTED', key, scientificName: '', rank: 'SPECIES', kingdom: '', className: '', order, family, suggestion: 'x', reason: 'spelling' });
+  rememberSpecies('Gryllus bimaculatus', m('Orthoptera', 'Gryllidae', 1), 1, store);
+  rememberSpecies('Polycleptis sp.', m('Orthoptera', 'Tettigoniidae', 2), 2, store);
+  rememberSpecies('  gryllus   bimaculatus ', m('Orthoptera', 'Gryllidae', 1), 3, store); // used again: to the front, once
+  assert.deepEqual(knownSpecies(store).map((k) => k.name), ['gryllus bimaculatus', 'Polycleptis sp.']);
+  assert.equal(knownSpecies(store)[0].match.suggestion, null, 'a lookup\'s suggestion is not remembered');
+  assert.deepEqual(speciesChoices('Gryllus bimaculatus', store).map((k) => k.name), ['Polycleptis sp.'], 'the record\'s own species is not offered');
+  for (let i = 0; i < 20; i++) rememberSpecies('Sp ' + i, m('O', 'F', 100 + i), 10 + i, store);
+  assert.equal(speciesChoices('', store).length, 12, 'twelve buttons at most');
+  assert.equal(speciesChoices('', store)[0].name, 'Sp 19', 'the most recently used first');
+  forgetSpecies('SP 19', store);
+  assert.equal(speciesChoices('', store)[0].name, 'Sp 18');
+  assert.deepEqual(knownSpecies({ getItem: () => 'not json', setItem() {} }), [], 'a damaged list is no list');
 }
 
 console.log('all explorer logic tests passed');

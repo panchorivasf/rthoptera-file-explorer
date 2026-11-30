@@ -235,6 +235,8 @@ const es: D = {
   "{n} with a voice note": "{n} con nota de voz",
   "Voice note, transcribed": "Nota de voz, transcrita",
   "Voice note": "Nota de voz",
+  "Species used before": "Especies usadas antes",
+  "Remove from the list": "Quitar de la lista",
 };
 
 const it: D = {
@@ -469,6 +471,8 @@ const it: D = {
   "{n} with a voice note": "{n} con nota vocale",
   "Voice note, transcribed": "Nota vocale, trascritta",
   "Voice note": "Nota vocale",
+  "Species used before": "Specie usate prima",
+  "Remove from the list": "Rimuovi dalla lista",
 };
 
 const pt: D = {
@@ -703,6 +707,8 @@ const pt: D = {
   "{n} with a voice note": "{n} com nota de voz",
   "Voice note, transcribed": "Nota de voz, transcrita",
   "Voice note": "Nota de voz",
+  "Species used before": "Espécies usadas antes",
+  "Remove from the list": "Remover da lista",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };
