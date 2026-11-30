@@ -1,24 +1,12 @@
-## Rthoptera File Explorer 0.5.2
+## Rthoptera File Explorer 0.5.3
 
-**Several recordings at once.** In the list, Ctrl-click (⌘-click on a Mac) adds or removes a
-recording, Shift-click takes a range, Ctrl+A takes every recording in the list, and Esc clears
-the selection. With several chosen, the panel shows which collection events they carry, and:
+**Captivity for several recordings at once.** With several recordings chosen in the list
+(Ctrl/⌘-click, Shift-click, Ctrl+A), the panel now has **Recorded in captivity** too: it marks
+them all, or none (when only some are, it shows how many). Once they all are, a **room
+temperature** typed there goes to every one of them.
 
-- **Link them all** gives them one event's code (and what the event says, where they have nothing);
-- **New collection event from these…** starts an event with their positions as its points and
-  their times as its start and end, and links them all once it is saved;
-- **Remove their link** takes the code away.
-
-**Collection event for every record.** The Collection event field is no longer only in the
-Captivity box: any recording can be linked to an event.
-
-**Event dates follow the points.** Points taken from a folder keep their records' times; the
-event's start and end are the earliest and latest of them, and change as points are added,
-removed or moved, until a date is typed by hand (↻ makes them follow the points again).
-
-**Fixed: grey map views.** Where Esri has no imagery at the closest zoom (rural areas), the saved
-map view of an event showed "Map data not yet available"; it is now drawn at the closest zoom
-that has imagery.
+Where each specimen was collected is still set in its own record's panel, or by a collection
+event (**Link them all**).
 
 **Downloads**
 

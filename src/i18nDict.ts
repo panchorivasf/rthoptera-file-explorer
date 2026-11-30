@@ -380,6 +380,10 @@ const es: D = {
   "There is no collection event {code} yet: make it to give them its site and dates.": "Aún no existe el evento de colecta {code}: créelo para darles su sitio y fechas.",
   "The link to a collection event was removed from {n} recording(s); what it filled in stays.": "Se quitó el vínculo a un evento de colecta de {n} grabación(es); lo que este completó se mantiene.",
   "{n} recording(s) linked to the new collection event {code}.": "{n} grabación(es) vinculada(s) al nuevo evento de colecta {code}.",
+  "{k} of the {n} in captivity; check the box for all of them.": "{k} de las {n} en cautiverio; marca la casilla para todas.",
+  "No outdoor weather or temperature is looked up for these recordings: type the room temperature.": "No se busca el clima ni la temperatura exterior para estas grabaciones: escribe la temperatura de la sala.",
+  "several": "varias",
+  "Where each specimen was collected is set in its own record's panel, or by a collection event.": "Dónde se colectó cada espécimen se indica en el panel de su registro, o con un evento de colecta.",
 };
 
 const it: D = {
@@ -759,6 +763,10 @@ const it: D = {
   "There is no collection event {code} yet: make it to give them its site and dates.": "L'evento di raccolta {code} non esiste ancora: crealo per dare loro il suo luogo e le sue date.",
   "The link to a collection event was removed from {n} recording(s); what it filled in stays.": "Il collegamento a un evento di raccolta è stato tolto da {n} registrazione/i; ciò che aveva compilato resta.",
   "{n} recording(s) linked to the new collection event {code}.": "{n} registrazione/i collegata/e al nuovo evento di raccolta {code}.",
+  "{k} of the {n} in captivity; check the box for all of them.": "{k} delle {n} in cattività; spunta la casella per tutte.",
+  "No outdoor weather or temperature is looked up for these recordings: type the room temperature.": "Per queste registrazioni non si cercano il meteo né la temperatura esterna: scrivi la temperatura della stanza.",
+  "several": "diverse",
+  "Where each specimen was collected is set in its own record's panel, or by a collection event.": "Dove è stato raccolto ogni esemplare si indica nel pannello della sua registrazione, o con un evento di raccolta.",
 };
 
 const pt: D = {
@@ -1138,6 +1146,10 @@ const pt: D = {
   "There is no collection event {code} yet: make it to give them its site and dates.": "Ainda não existe o evento de coleta {code}: crie-o para dar a elas o local e as datas.",
   "The link to a collection event was removed from {n} recording(s); what it filled in stays.": "O vínculo a um evento de coleta foi removido de {n} gravação(ões); o que ele preencheu permanece.",
   "{n} recording(s) linked to the new collection event {code}.": "{n} gravação(ões) vinculada(s) ao novo evento de coleta {code}.",
+  "{k} of the {n} in captivity; check the box for all of them.": "{k} das {n} em cativeiro; marque a caixa para todas.",
+  "No outdoor weather or temperature is looked up for these recordings: type the room temperature.": "Não se busca o tempo nem a temperatura externa para estas gravações: digite a temperatura da sala.",
+  "several": "várias",
+  "Where each specimen was collected is set in its own record's panel, or by a collection event.": "Onde cada espécime foi coletado é indicado no painel do seu registro, ou por um evento de coleta.",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };

@@ -1,6 +1,6 @@
 [package]
 name = "rthoptera-file-explorer"
-version = "0.5.2"
+version = "0.5.3"
 description = "Pairs Rthoptera Field records with external-recorder audio, on a map with spectrograms, and prepares them for Rthoptera Desk"
 authors = ["Rthoptera"]
 edition = "2021"

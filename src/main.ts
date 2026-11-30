@@ -476,6 +476,24 @@ function positionChanged(r: FieldRecord, change: () => unknown) {
 let collectionPickFor: string | null = null;
 let eventNote: { id: string; text: string } | null = null;
 
+/** The room temperature, typed (null removes it). */
+function setRoomTemp(r: FieldRecord, n: number | null) {
+  const j = r.raw || (r.raw = {});
+  const rs = (j.recording_session = j.recording_session || {});
+  const fr = (j.field_record = j.field_record || {});
+  r.tempC = rs.temp_c = n === null ? null : Math.round(n * 10) / 10;
+  if (n === null) delete fr.temperature_source;
+  else fr.temperature_source = 'manual';
+}
+
+/** A typed temperature: a number (°C), null for an empty field, undefined when not one. */
+function typedTemp(v: string): number | null | undefined {
+  const x = v.trim().replace(',', '.');
+  if (x === '') return null;
+  const n = parseFloat(x);
+  return isFinite(n) && n > -40 && n < 60 ? n : undefined;
+}
+
 function renderCaptivity(r: FieldRecord) {
   const box = $('dock-captivity');
   const on = isCaptive(r);
@@ -517,19 +535,10 @@ function renderCaptivity(r: FieldRecord) {
   if (!on) return;
   $('cap-temp').addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement;
-    const v = el.value.trim().replace(',', '.');
-    const n = v === '' ? null : parseFloat(v);
-    if (n !== null && !(isFinite(n) && n > -40 && n < 60)) {
-      el.classList.add('bad');
-      return;
-    }
+    const n = typedTemp(el.value);
+    if (n === undefined) return void el.classList.add('bad');
     el.classList.remove('bad');
-    const j = r.raw || (r.raw = {});
-    const rs = (j.recording_session = j.recording_session || {});
-    const fr = (j.field_record = j.field_record || {});
-    r.tempC = rs.temp_c = n === null ? null : Math.round(n * 10) / 10;
-    if (n === null) delete fr.temperature_source;
-    else fr.temperature_source = 'manual';
+    setRoomTemp(r, n);
     renderDock();
   });
   const pos = $('cap-pos') as HTMLInputElement;
@@ -621,6 +630,8 @@ function renderGroup() {
   const rs = pickedRecords();
   const sum = linkSummary(rs);
   const one = sum.length === 1 ? sum[0].code : '';
+  const nCap = rs.filter(isCaptive).length;
+  const temps = new Set(rs.map((r) => r.tempC));
   const box = $('dock-group');
   box.innerHTML = `<p class="dock-kicker">${esc(t('Several recordings'))}</p>
     <h2>${esc(t('{n} recordings selected', { n: rs.length }))}</h2>
@@ -634,7 +645,36 @@ function renderGroup() {
       <div class="row"><button type="button" class="btn small" id="grp-new" title="${esc(t("Their positions become the event's points, and their times its start and end; once saved, they are all linked to it"))}">${esc(t('New collection event from these…'))}</button>
         ${sum.some((x) => x.code) ? `<button type="button" class="btn small ghost" id="grp-unlink">${esc(t('Remove their link'))}</button>` : ''}</div>
       ${groupNote ? `<p class="taxon">${esc(groupNote)}</p>` : ''}
+    </div>
+    <div class="species-box captive-box">
+      <label class="check"><input type="checkbox" id="grp-captive"${nCap === rs.length ? ' checked' : ''} /> ${esc(t('Recorded in captivity (indoors, away from where it was collected)'))}</label>
+      ${nCap && nCap < rs.length ? `<p class="taxon">${esc(t('{k} of the {n} in captivity; check the box for all of them.', { k: nCap, n: rs.length }))}</p>` : ''}
+      ${
+        nCap === rs.length
+          ? `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for these recordings: type the room temperature.'))}</p>
+      <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="grp-temp" type="text" inputmode="decimal" value="${temps.size === 1 && [...temps][0] !== null ? esc([...temps][0]) : ''}" placeholder="${temps.size > 1 ? esc(t('several')) : '24.5'}" /></div>
+      <p class="taxon">${esc(t("Where each specimen was collected is set in its own record's panel, or by a collection event."))}</p>`
+          : ''
+      }
     </div>`;
+  const cap = $('grp-captive') as HTMLInputElement;
+  cap.indeterminate = nCap > 0 && nCap < rs.length;
+  cap.addEventListener('change', () => {
+    for (const r of rs) setCaptive(r, cap.checked);
+    groupNote = '';
+    afterCatalogue(); // the summary, the hollow pins on the map, this panel
+  });
+  const temp = document.getElementById('grp-temp') as HTMLInputElement | null;
+  temp?.addEventListener('change', () => {
+    const n = typedTemp(temp.value);
+    if (n === undefined) return void temp.classList.add('bad');
+    temp.classList.remove('bad');
+    for (const r of rs) setRoomTemp(r, n);
+    renderDock();
+  });
+  temp?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') temp.blur();
+  });
   const input = $('grp-event') as HTMLInputElement;
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') link();
