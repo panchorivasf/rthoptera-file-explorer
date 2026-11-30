@@ -1,32 +1,24 @@
-## Rthoptera File Explorer 0.4.0
+## Rthoptera File Explorer 0.4.1
 
-**Speech to text, on this computer.** The record panel's new **Speech** box turns spoken words into
-text without sending anything anywhere (the model is downloaded once, when you ask):
+**Estimated temperature for records without one.** **Complete missing data…** has a new option:
+the air temperature at the record's date and hour, from Open-Meteo's weather history (the same
+request as the cloud cover and weather). It fills only records with no temperature: one typed,
+measured with a sensor or read from a detector's note is never replaced.
 
-- **Transcribe the voice note**: the voice note recorded with Rthoptera Field, or the one an Echo
-  Meter keeps inside its WAV.
-- **Find speech in the recording**: listens to the whole recording for words said into the
-  recorder during the take (a species name, a comment) and transcribes only those stretches, so
-  the model never invents text from insect sound. Long recordings are read a few minutes at a time.
-- Each transcript is editable, with its time in the recording, and is added to the notes on export
-  ("Voice note: …", "Spoken at 0:03: …"), so it reaches Rthoptera Desk's Field notes column.
-- The same models as Rthoptera Desk: Silero VAD (bundled) and Whisper (tiny, base or small).
+It is an **estimate** — the air 2 m above the ground, for a grid cell several kilometres wide, which
+can differ by a few degrees in valleys on clear nights, under canopy or near the ground. It is
+marked `temperature_source: "open-meteo-history"`, so Rthoptera Desk's Temperature source column
+tells it apart from a measured one.
 
-**Species and taxonomy (GBIF).** Type or correct each record's species in the record panel, and
-**Check with GBIF**: the record gets the order and family, with GBIF's key for the taxon. A
-misspelling or the accepted name of a synonym is offered, never applied without asking; names left
-open on purpose (*Polycleptis sp.*, *cf.*) are kept. **Complete missing data…** can do it for every
-record at once. Rthoptera Desk shows them as the Order, Family and GBIF taxon key columns.
+**Fixed**
+
+- **Check with GBIF** works on the first click right after typing a species (the first click used
+  to save the name but not check it). The same for **Use it** beside a suggestion.
 
 **Also**
 
-- The spectrogram shows a recording at its own sample rate: a 384 kHz bat recording now reaches
-  192 kHz instead of stopping at 24 kHz.
-- The waveform is drawn as audio editors draw it (peak envelope with an RMS core), taller.
-- Map pins stand upright with their tip on the place, and pins close together are grouped into a
-  numbered circle coloured by the most urgent state inside.
-- Manual: new sections 5.6 and 5.7 and updates to chapters 4, 8 and 10, in English, Spanish,
-  Italian and Portuguese.
+- Manual: section 5.4 describes the estimated temperature, in English, Spanish, Italian and
+  Portuguese.
 
 **Downloads**
 
