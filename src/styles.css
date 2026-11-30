@@ -66,6 +66,8 @@ a { color: var(--accent-hot); }
 
 .map-pane { position: relative; min-width: 0; }
 #map { position: absolute; inset: 0; background: #0b1410; }
+/* picking a position: a crosshair everywhere on the map */
+#map.picking, #map.picking .leaflet-interactive, #map.picking .leaflet-grab { cursor: crosshair; }
 .legend { position: absolute; left: 12px; bottom: 12px; z-index: 500; background: rgba(10, 22, 16, 0.85); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 0.78rem; display: flex; gap: 8px; align-items: center; }
 .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .swatch.ok { background: var(--ok); }

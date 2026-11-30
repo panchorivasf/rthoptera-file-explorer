@@ -48,6 +48,8 @@ export type MapController = {
   setPairs: (pairs: Pair[], fit: boolean) => void;
   select: (id: string | null, pan: boolean) => void;
   invalidate: () => void;
+  /** Pick mode: the next click on the map (not on a pin) gives a place; null leaves the mode. */
+  pick: (onPick: ((lat: number, lon: number) => void) | null) => void;
 };
 
 export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapController {
@@ -74,6 +76,16 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
   const ring = L.layerGroup().addTo(map);
   const markers = new Map<string, { m: L.Marker; p: Pair }>();
   let active: string | null = null;
+
+  // pick mode (a position for a record without one)
+  let pickCb: ((lat: number, lon: number) => void) | null = null;
+  function picking(e: L.LeafletMouseEvent) {
+    const cb = pickCb;
+    map.off('click', picking);
+    pickCb = null;
+    el.classList.remove('picking');
+    cb?.(e.latlng.lat, L.Util.wrapNum(e.latlng.lng, [-180, 180], true));
+  }
 
   function drawRing() {
     ring.clearLayers();
@@ -119,6 +131,12 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
     },
     invalidate() {
       map.invalidateSize();
+    },
+    pick(onPick) {
+      map.off('click', picking);
+      pickCb = onPick;
+      el.classList.toggle('picking', !!onPick);
+      if (onPick) map.on('click', picking);
     },
   };
 }

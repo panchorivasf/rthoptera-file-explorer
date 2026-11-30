@@ -223,6 +223,14 @@ const es: D = {
   "temperature (estimate)": "temperatura (estimación)",
   "temperature": "temperatura",
   "{n} record(s) have no temperature.": "{n} registro(s) no tienen temperatura.",
+  "Position (set by hand)": "Posición (puesta a mano)",
+  "No position: add one": "Sin posición: añade una",
+  "Set": "Poner",
+  "Pick on the map": "Elegir en el mapa",
+  "Click the place on the map. Esc cancels.": "Haz clic en el lugar en el mapa. Esc cancela.",
+  "Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.": "Grados decimales (como los copia Google Maps) o grados, minutos y segundos.",
+  "Remove the position": "Quitar la posición",
+  "Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.": "No es una posición: escribe latitud y longitud, p. ej. -33.47643, -70.93716.",
 };
 
 const it: D = {
@@ -445,6 +453,14 @@ const it: D = {
   "temperature (estimate)": "temperatura (stima)",
   "temperature": "temperatura",
   "{n} record(s) have no temperature.": "{n} registrazione/i senza temperatura.",
+  "Position (set by hand)": "Posizione (inserita a mano)",
+  "No position: add one": "Nessuna posizione: aggiungine una",
+  "Set": "Imposta",
+  "Pick on the map": "Scegli sulla mappa",
+  "Click the place on the map. Esc cancels.": "Clicca sul luogo nella mappa. Esc annulla.",
+  "Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.": "Gradi decimali (come li copia Google Maps) o gradi, minuti e secondi.",
+  "Remove the position": "Rimuovi la posizione",
+  "Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.": "Non è una posizione: scrivi latitudine e longitudine, p. es. -33.47643, -70.93716.",
 };
 
 const pt: D = {
@@ -667,6 +683,14 @@ const pt: D = {
   "temperature (estimate)": "temperatura (estimativa)",
   "temperature": "temperatura",
   "{n} record(s) have no temperature.": "{n} registro(s) sem temperatura.",
+  "Position (set by hand)": "Posição (definida à mão)",
+  "No position: add one": "Sem posição: adicione uma",
+  "Set": "Definir",
+  "Pick on the map": "Escolher no mapa",
+  "Click the place on the map. Esc cancels.": "Clique no lugar no mapa. Esc cancela.",
+  "Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.": "Graus decimais (como o Google Maps os copia) ou graus, minutos e segundos.",
+  "Remove the position": "Remover a posição",
+  "Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.": "Não é uma posição: escreva latitude e longitude, p. ex. -33.47643, -70.93716.",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };

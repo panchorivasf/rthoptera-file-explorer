@@ -11,6 +11,7 @@ import { recordFromGuano } from './guano';
 import { downloadModel, forgetModel, storedModel, type ModelSize } from './speech';
 import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
 import { findSpokenNotes, transcribeVoiceNote } from './voice';
+import { clearManualPosition, formatLatLon, isManualPosition, parseLatLon, setPosition } from './position';
 import { applyTaxonomy, completeTaxonomy, gbifUrl, needsTaxonomy, parseMatch, setSpecies, type TaxonMatch } from './taxonomy';
 import { parseRecord } from './records';
 import { createSpectrogram, decodeAudioBase64, mimeForExt } from './spectrogram';
@@ -220,6 +221,11 @@ let loadSeq = 0;
 let dockShown: string | null = null; // the record whose audio is loaded
 
 function select(id: string, pan: boolean) {
+  // another record chosen while picking a position: the pick is for the old one, so it stops
+  if (pickingFor && pickingFor !== id) {
+    pickingFor = null;
+    map.pick(null);
+  }
   state.selected = id;
   map.select(id, pan);
   renderList();
@@ -256,6 +262,7 @@ function renderDock() {
   if (other.length) issues += `<div class="banner">${other.map((i) => esc(issueText(i))).join('<br>')}</div>`;
   $('dock-issues').innerHTML = issues;
   renderSpecies(r);
+  renderPosition(r);
 
   const fr = (r.raw && r.raw.field_record) || {};
   // values filled in by "Complete missing data" are marked as looked up
@@ -294,6 +301,76 @@ function renderDock() {
   if (dockShown !== r.id) void renderExtras(r, w);
   else renderExtrasText();
   dockShown = r.id;
+}
+
+// ---------------------------------------------------------------- a position for a record without one
+// Typed (as copied from a map or a GPS, decimal or degrees-minutes-seconds) or picked on the map.
+// Marked as set by hand; it can then be changed or removed. Complete missing data uses it.
+let pickingFor: string | null = null; // the record waiting for a click on the map
+let positionNote: { id: string; html: string } | null = null;
+
+function renderPosition(r: FieldRecord) {
+  const box = $('dock-position');
+  const manual = isManualPosition(r);
+  if (r.lat !== null && r.lon !== null && !manual) {
+    box.innerHTML = '';
+    return;
+  }
+  const picking = pickingFor === r.id;
+  const note = positionNote && positionNote.id === r.id ? positionNote.html : '';
+  box.innerHTML = `<p class="label">${esc(manual ? t('Position (set by hand)') : t('No position: add one'))}</p>
+    <div class="row"><input id="pos-input" type="text" spellcheck="false" placeholder="-33.47643, -70.93716" value="${esc(manual ? formatLatLon({ lat: r.lat!, lon: r.lon! }) : '')}" />
+    <button type="button" class="btn small" id="pos-set">${esc(t('Set'))}</button>
+    <button type="button" class="btn small${picking ? ' accent' : ''}" id="pos-pick">${esc(picking ? t('Cancel') : t('Pick on the map'))}</button></div>
+    ${picking ? `<p class="taxon">${esc(t('Click the place on the map. Esc cancels.'))}</p>` : `<p class="taxon">${esc(t('Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.'))}${manual ? ` <a href="#" id="pos-remove">${esc(t('Remove the position'))}</a>` : ''}</p>`}
+    ${note}`;
+  const input = $('pos-input') as HTMLInputElement;
+  const apply = () => {
+    const p = parseLatLon(input.value);
+    if (!p) {
+      positionNote = { id: r.id, html: `<p class="taxon warn">${esc(t('Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.'))}</p>` };
+      renderPosition(r);
+      return;
+    }
+    positionChanged(r, () => setPosition(r, p, new Date().toISOString()));
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') apply();
+  });
+  $('pos-set').addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed text (see sp-gbif)
+  $('pos-set').addEventListener('click', apply);
+  $('pos-pick').addEventListener('click', () => {
+    if (pickingFor === r.id) return stopPicking();
+    pickingFor = r.id;
+    positionNote = null;
+    map.pick((lat, lon) => {
+      pickingFor = null;
+      positionChanged(r, () => setPosition(r, { lat, lon }, new Date().toISOString()));
+    });
+    renderPosition(r);
+  });
+  box.querySelector('#pos-remove')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    positionChanged(r, () => clearManualPosition(r));
+  });
+}
+
+function stopPicking() {
+  pickingFor = null;
+  map.pick(null);
+  const r = state.selected ? state.pairs.find((p) => p.record.id === state.selected)?.record : null;
+  if (r) renderPosition(r);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && pickingFor) stopPicking();
+});
+
+// the map, the list (the "no position" message), the names and the panel follow
+function positionChanged(r: FieldRecord, change: () => unknown) {
+  change();
+  positionNote = null;
+  repair(false);
+  if (r.lat !== null && r.lon !== null) map.select(r.id, true);
 }
 
 // ---------------------------------------------------------------- species and taxonomy (GBIF)

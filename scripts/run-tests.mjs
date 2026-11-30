@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -393,6 +393,44 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   const j = JSON.parse(ex[0].jsonText).field_record;
   assert.equal(j.notes.split('\n').pop(), 'Spoken at 0:01: Grillo en la pared', j.notes);
   assert.equal(j.spoken_notes[0].text, 'Grillo en la pared');
+}
+
+// --- a position typed or picked for a record without one
+{
+  const { parseLatLon, setPosition, clearManualPosition, isManualPosition } = req('./position.js');
+  const near = (p, lat, lon) => p && Math.abs(p.lat - lat) < 1e-4 && Math.abs(p.lon - lon) < 1e-4;
+  const ok = {
+    '-33.47643, -70.93716': [-33.47643, -70.93716], // as Google Maps copies it
+    '-33.47643 -70.93716': [-33.47643, -70.93716],
+    '-33.47643;-70.93716': [-33.47643, -70.93716],
+    '33.47643 S, 70.93716 W': [-33.47643, -70.93716],
+    '70.93716W 33.47643S': [-33.47643, -70.93716], // letters: any order
+    '33°28\'35.1"S 70°56\'13.8"W': [-33.476417, -70.937167],
+    '33° 28′ 35.1″ S, 70° 56′ 13.8″ O': [-33.476417, -70.937167], // O = oeste
+    '-33,47643 -70,93716': [-33.47643, -70.93716], // decimal commas
+    '−33.5, −70.9': [-33.5, -70.9], // the minus sign some sites use
+    '40.4031, -86.8988': [40.4031, -86.8988],
+  };
+  for (const [s, [lat, lon]] of Object.entries(ok)) assert.ok(near(parseLatLon(s), lat, lon), s + ' -> ' + JSON.stringify(parseLatLon(s)));
+  for (const s of ['', 'Contulmo', '-33.4', '95, 10', '10, 200', '0, 0', '33°75\'0"S 70°0\'0"W', '1, 2, 3']) assert.equal(parseLatLon(s), null, JSON.stringify(s));
+
+  const r = parseRecord(rec('CHL_P_20220107_2220', '2022-01-07T22:20:26'));
+  r.lat = r.lon = null; r.raw.recording_session.latitude = r.raw.recording_session.longitude = null;
+  assert.equal(clearManualPosition(r), false, 'nothing to remove');
+  setPosition(r, { lat: -33.4764321, lon: -70.9371678 }, 'now');
+  assert.deepEqual([r.lat, r.lon, r.raw.recording_session.latitude], [-33.476432, -70.937168, -33.476432], 'six decimals, in the exported record');
+  assert.equal(r.raw.field_record.position_source, 'manual');
+  assert.ok(isManualPosition(r));
+  // now Complete missing data can look things up for it, and the "no position" message is gone
+  const { gapsOf } = req('./complete.js');
+  assert.ok(gapsOf(r, Date.parse('2026-11-29T00:00:00Z')));
+  assert.deepEqual(texts(pairAll([r], []).pairs[0]).includes('no position'), false);
+  assert.equal(clearManualPosition(r), true);
+  assert.deepEqual([r.lat, r.raw.field_record.position_source], [null, undefined]);
+  // a GPS position is never removed
+  const g = parseRecord(rec('CHL_G_20220107_2220', '2022-01-07T22:20:26'));
+  assert.equal(clearManualPosition(g), false);
+  assert.ok(g.lat !== null);
 }
 
 console.log('all explorer logic tests passed');
