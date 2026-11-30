@@ -10,9 +10,10 @@ import { eventsFromCsv } from './catalogue';
 import { placeFromNominatim, placeUrl } from './complete';
 import { shape, type Kind, type Pt } from './eventGeo';
 import { renderEventImage } from './eventMapImage';
-import { cleanDateTime, derived, emptyEvent, fileBase, fromJson, toJson, type EventFile } from './eventsStore';
+import { autoCode, cleanDateTime, derived, emptyEvent, fileBase, fromJson, toJson, type EventFile } from './eventsStore';
 import { recordFromGuano } from './guano';
 import { t } from './i18n';
+import { iso3FromName } from './iso';
 import { formatLatLon, parseLatLon } from './position';
 import { parseRecord } from './records';
 
@@ -63,6 +64,25 @@ export function createEventsManager(h: ManagerHooks) {
   let adding = false;
   let imageUrl: string | null = null;
   let msg = '';
+  // the code is made by the app (country, start date, number) until the user types one
+  let codeAuto = false;
+  // called with the code once the event being made is saved (a record waiting to be linked to it)
+  let afterSave: ((code: string) => void) | null = null;
+  const today = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  const otherCodes = () => events.filter((x) => x.code !== curOld).map((x) => x.code);
+  /** A new automatic code from what the event now says (country, start). */
+  function refreshAuto() {
+    if (!codeAuto || !cur) return;
+    const c = autoCode(cur, otherCodes(), today());
+    if (c === cur.code) return;
+    cur.code = c;
+    const el = document.getElementById('ev-code') as HTMLInputElement | null;
+    if (el) el.value = c;
+    markDirty();
+  }
 
   const dlg = $('events-dialog') as HTMLDialogElement;
 
@@ -125,7 +145,7 @@ export function createEventsManager(h: ManagerHooks) {
     const linked = curOld ? h.linkedCount(curOld) : 0;
     box.innerHTML = `
       <div class="ev-form">
-        <label>${esc(t('Code'))}<input id="ev-code" type="text" spellcheck="false" value="${esc(e.code)}" placeholder="NAH-01" /></label>
+        <label>${esc(t('Code'))}<span class="ev-code"><input id="ev-code" type="text" spellcheck="false" value="${esc(e.code)}" placeholder="CHL-20261002-01" /><button type="button" class="btn small ghost" id="ev-code-auto" title="${esc(t('Make the code automatically: country, start date, number'))}">↻</button></span>${codeAuto ? `<span class="ev-auto">${esc(t('automatic — type to choose your own'))}</span>` : ''}</label>
         <label>${esc(t('Start (date and time)'))}<input id="ev-start" type="text" value="${esc(e.start.replace('T', ' '))}" placeholder="2026-10-02 21:00" /></label>
         <label>${esc(t('End (date and time)'))}<input id="ev-end" type="text" value="${esc(e.end.replace('T', ' '))}" placeholder="2026-10-02 23:30" /></label>
         <label>${esc(t('Locality'))}<input id="ev-locality" type="text" value="${esc(e.locality)}" /></label>
@@ -197,8 +217,23 @@ export function createEventsManager(h: ManagerHooks) {
         markDirty();
       });
     text('ev-code', 'code');
+    $('ev-code').addEventListener('input', () => {
+      if (!codeAuto) return;
+      codeAuto = false; // a code typed by the user stays as typed
+      document.querySelector('.ev-auto')?.remove();
+    });
+    $('ev-code-auto').addEventListener('click', () => {
+      codeAuto = true;
+      refreshAuto();
+      renderEditor();
+    });
     text('ev-locality', 'locality');
     text('ev-country', 'country');
+    $('ev-country').addEventListener('input', () => {
+      // typed by hand: its 3-letter code from the name, when it is a country the app knows
+      e.countryIso3 = iso3FromName(e.country);
+      refreshAuto();
+    });
     text('ev-collector', 'collector');
     text('ev-notes', 'notes');
     for (const [id, k] of [['ev-start', 'start'], ['ev-end', 'end']] as const)
@@ -209,6 +244,7 @@ export function createEventsManager(h: ManagerHooks) {
         if (v === null) return;
         e[k] = v;
         markDirty();
+        refreshAuto(); // the date in an automatic code follows the start
       });
     document.querySelectorAll<HTMLInputElement>('input[name=ev-kind]').forEach((r) =>
       r.addEventListener('change', () => {
@@ -346,6 +382,7 @@ export function createEventsManager(h: ManagerHooks) {
       if (times.length && !cur.start) cur.start = iso(Math.min(...times));
       if (times.length && !cur.end) cur.end = iso(Math.max(...times));
       dirty = true;
+      refreshAuto();
       setMsg(t('{n} point(s) taken from {k} position(s) in {path}.', { n: pts.length, k: found.length, path: p }));
       renderEditor();
     } catch (e) {
@@ -365,6 +402,7 @@ export function createEventsManager(h: ManagerHooks) {
       if (!cur.country) cur.country = p.country;
       if (!cur.countryIso3) cur.countryIso3 = p.countryIso3;
       dirty = true;
+      refreshAuto();
       setMsg(t('Place: {p}', { p: [p.locality, p.country].filter(Boolean).join(', ') }));
       renderEditor();
     } catch (e) {
@@ -394,9 +432,13 @@ export function createEventsManager(h: ManagerHooks) {
       await saveEventFile(cur, curOld || undefined);
       curOld = cur.code;
       dirty = false;
+      codeAuto = false; // saved: the code is the event's now
       await reload();
       setMsg(t('Saved in the folder.'));
       render();
+      const cb = afterSave;
+      afterSave = null;
+      cb?.(cur.code);
       return true;
     } catch (e) {
       setMsg(t('Could not save: {e}', { e: String(e) }), true);
@@ -468,7 +510,10 @@ export function createEventsManager(h: ManagerHooks) {
       cur = { ...emptyEvent(new Date().toISOString()), ...fresh };
       curOld = '';
       dirty = true;
+      codeAuto = !cur.code.trim();
+      if (codeAuto) cur.code = autoCode(cur, otherCodes(), today());
     }
+    if (code) codeAuto = false;
     setMsg('');
     render();
   }
@@ -532,7 +577,8 @@ export function createEventsManager(h: ManagerHooks) {
     reload,
     events: () => events,
     /** Opens the window, on an event (by code), or on a new one filled with `fresh`. */
-    async show(code?: string | null, fresh?: Partial<EventFile>) {
+    async show(code?: string | null, fresh?: Partial<EventFile>, onSaved?: (code: string) => void) {
+      afterSave = onSaved ?? null;
       dlg.showModal();
       await reload();
       if (code && events.some((e) => e.code.toLowerCase() === code.toLowerCase())) await open(events.find((e) => e.code.toLowerCase() === code.toLowerCase())!.code);

@@ -415,7 +415,7 @@ function renderCaptivity(r: FieldRecord) {
       <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="cap-temp" type="text" inputmode="decimal" value="${r.tempC === null ? '' : esc(r.tempC)}" placeholder="24.5" /></div>
       <p class="label">${esc(t('Where the specimen was collected'))}</p>
       <div class="row"><span class="cap-label">${esc(t('Collection event'))}</span><input id="cap-event" type="text" spellcheck="false" list="dl-events" value="${esc(collectionEventOf(r))}" placeholder="NAH-01" />
-        ${collectionEventOf(r).trim() ? `<button type="button" class="btn small" id="cap-event-save">${esc(findEvent(collectionEventOf(r), events) ? t('Open the event') : t('Make this collection event…'))}</button>` : ''}</div>
+        ${collectionEventOf(r).trim() ? `<button type="button" class="btn small" id="cap-event-save">${esc(findEvent(collectionEventOf(r), events) ? t('Open the event') : t('Make this collection event…'))}</button>` : `<button type="button" class="btn small" id="cap-event-new" title="${esc(t('A new collection event, with its code made automatically; this record is linked to it once it is saved'))}">${esc(t('New collection event…'))}</button>`}</div>
       <datalist id="dl-events">${events.map((e) => `<option value="${esc(e.code)}">${esc([e.collection.locality, e.collection.date].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>
       ${eventNote && eventNote.id === r.id ? `<p class="taxon">${esc(eventNote.text)}</p>` : ''}
       <div class="row"><input id="cap-pos" type="text" spellcheck="false" placeholder="-33.47643, -70.93716" value="${esc(coords)}" />
@@ -479,6 +479,16 @@ function renderCaptivity(r: FieldRecord) {
     // a new event, started from what this record says about where it was collected
     const c = collectionOf(r);
     void evManager.show(null, { code, locality: c.locality, country: c.country, countryIso3: c.countryIso3, collector: c.collector, start: c.date, points: pointFrom(c.lat, c.lon) });
+  });
+  document.getElementById('cap-event-new')?.addEventListener('click', () => {
+    // a new event (automatic code) started from this record; once saved, the record carries its code
+    const c = collectionOf(r);
+    void evManager.show(null, { locality: c.locality, country: c.country, countryIso3: c.countryIso3, collector: c.collector, start: c.date, points: pointFrom(c.lat, c.lon) }, (code) => {
+      setCollectionEvent(r, code);
+      const filled = applyEvent(r, findEvent(code, events));
+      eventNote = { id: r.id, text: t('Linked to the new collection event {code}.', { code }) + (filled.length ? ' ' + t('Filled from the collection event: {what}', { what: filled.map(fieldLabel).join(', ') }) : '') };
+      afterCatalogue();
+    });
   });
   const pos = $('cap-pos') as HTMLInputElement;
   const applyPos = () => {

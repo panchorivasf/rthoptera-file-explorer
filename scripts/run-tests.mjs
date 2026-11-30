@@ -685,6 +685,11 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(S.fromJson('not json'), null);
   assert.deepEqual(['2026-10-02', '2026-10-02 21:00', '2026-10-02T21:00', '', '02/10/2026', '2026-10-02 25:00'].map(S.cleanDateTime), ['2026-10-02', '2026-10-02T21:00', '2026-10-02T21:00', '', null, null]);
   assert.equal(S.fileBase('NAH 01/2026:a'), 'NAH 01_2026_a');
+  // automatic codes: country, start date, the next number for them
+  assert.equal(S.autoCode({ countryIso3: 'CHL', start: '2026-10-02T21:00', end: '' }, [], '2026-11-29'), 'CHL-20261002-01');
+  assert.equal(S.autoCode({ countryIso3: 'CHL', start: '2026-10-02T21:00', end: '' }, ['CHL-20261002-01', 'chl-20261002-03', 'CHL-20261003-07', 'NAH-01'], '2026-11-29'), 'CHL-20261002-04', 'after the highest of that country and date');
+  assert.equal(S.autoCode({ countryIso3: null, start: '', end: '' }, ['CE-20261129-01'], '2026-11-29'), 'CE-20261129-02', 'no country or date yet: CE and today');
+  assert.equal(S.autoCode({ countryIso3: 'arg', start: '', end: '2026-12-01' }, [], '2026-11-29'), 'ARG-20261201-01', 'the end date when there is no start');
   assert.equal(S.fileBase('..x'), '_x');
 
   // a record linked to the event: its centroid, start date, collector, footprint and interval

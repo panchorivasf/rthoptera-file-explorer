@@ -130,6 +130,22 @@ export function fromJson(text: string): EventFile | null {
   };
 }
 
+/**
+ * A code made from the event itself: the country's 3-letter code (or "CE", collection event, when
+ * not known yet), the start date, and the next number for that country and date:
+ * "CHL-20261002-01", "CHL-20261002-02"… `others`: the codes already used (the event's own excluded).
+ */
+export function autoCode(e: Pick<EventFile, 'countryIso3' | 'start' | 'end'>, others: string[], today: string): string {
+  const prefix = (e.countryIso3 || 'CE').toUpperCase() + '-' + (e.start || e.end || today).slice(0, 10).replace(/-/g, '') + '-';
+  let n = 0;
+  for (const c of others) {
+    if (!c.toUpperCase().startsWith(prefix)) continue;
+    const k = parseInt(c.slice(prefix.length), 10);
+    if (isFinite(k) && k > n) n = k;
+  }
+  return prefix + String(n + 1).padStart(2, '0');
+}
+
 /** The file name for a code: letters, digits and . _ - ( ) kept, anything else as "_". */
 export function fileBase(code: string): string {
   return code.trim().replace(/[^\p{L}\p{N}._() -]/gu, '_').replace(/^\.+/, '_').slice(0, 100) || 'event';

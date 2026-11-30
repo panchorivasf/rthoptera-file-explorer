@@ -361,6 +361,11 @@ const es: D = {
   "the new event": "el nuevo evento",
   "the points are on a line: no area": "los puntos están en una línea: no hay área",
   "collection footprint": "huella de la colecta",
+  "A new collection event, with its code made automatically; this record is linked to it once it is saved": "Un nuevo evento de colecta, con su código hecho automáticamente; este registro queda vinculado a él al guardarlo",
+  "New collection event…": "Nuevo evento de colecta…",
+  "Linked to the new collection event {code}.": "Vinculado al nuevo evento de colecta {code}.",
+  "Make the code automatically: country, start date, number": "Hacer el código automáticamente: país, fecha de inicio, número",
+  "automatic — type to choose your own": "automático — escribe para elegir el tuyo",
 };
 
 const it: D = {
@@ -721,6 +726,11 @@ const it: D = {
   "the new event": "il nuovo evento",
   "the points are on a line: no area": "i punti sono su una linea: nessuna area",
   "collection footprint": "impronta della raccolta",
+  "A new collection event, with its code made automatically; this record is linked to it once it is saved": "Un nuovo evento di raccolta, con il codice creato automaticamente; questa registrazione vi viene collegata quando lo salvi",
+  "New collection event…": "Nuovo evento di raccolta…",
+  "Linked to the new collection event {code}.": "Collegata al nuovo evento di raccolta {code}.",
+  "Make the code automatically: country, start date, number": "Crea il codice automaticamente: paese, data di inizio, numero",
+  "automatic — type to choose your own": "automatico — scrivi per sceglierne uno tuo",
 };
 
 const pt: D = {
@@ -1081,6 +1091,11 @@ const pt: D = {
   "the new event": "o novo evento",
   "the points are on a line: no area": "os pontos estão numa linha: não há área",
   "collection footprint": "pegada da coleta",
+  "A new collection event, with its code made automatically; this record is linked to it once it is saved": "Um novo evento de coleta, com o código feito automaticamente; este registro fica vinculado a ele ao salvá-lo",
+  "New collection event…": "Novo evento de coleta…",
+  "Linked to the new collection event {code}.": "Vinculado ao novo evento de coleta {code}.",
+  "Make the code automatically: country, start date, number": "Fazer o código automaticamente: país, data de início, número",
+  "automatic — type to choose your own": "automático — digite para escolher o seu",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };
