@@ -186,6 +186,77 @@ fn read_range(path: &str, r: wav::ByteSpan) -> Result<Vec<u8>, String> {
     Ok(b)
 }
 
+// ---------------------------------------------------------------- the collection events folder
+// One file per collection event (<code>.json) and its map image (<code>.png), in one folder the
+// user chooses: the events are there in every session. Only plain names inside that folder.
+
+#[derive(Debug, Serialize)]
+pub struct NamedText {
+    pub name: String,
+    pub text: String,
+}
+
+fn safe_event_name(name: &str) -> Result<(), String> {
+    let ok = !name.is_empty()
+        && name.len() <= 120
+        && !name.starts_with('.')
+        && name.chars().all(|c| c.is_alphanumeric() || " ._-()".contains(c))
+        && (name.to_lowercase().ends_with(".json") || name.to_lowercase().ends_with(".png"));
+    if ok { Ok(()) } else { Err(format!("not an event file name: {name}")) }
+}
+
+fn list_events_in(folder: &Path) -> Result<Vec<NamedText>, String> {
+    let mut out = Vec::new();
+    let rd = match fs::read_dir(folder) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(format!("{}: {e}", folder.display())),
+    };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        if !p.is_file() || !ext_is(&p, "json") {
+            continue;
+        }
+        if fs::metadata(&p).map(|m| m.len() > 4_000_000).unwrap_or(true) {
+            continue;
+        }
+        if let Ok(text) = fs::read_to_string(&p) {
+            out.push(NamedText { name: p.file_name().unwrap_or_default().to_string_lossy().into(), text });
+        }
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(out)
+}
+
+/// The .json files of the events folder (the event files are told apart in the app).
+#[tauri::command]
+fn list_event_files(folder: String) -> Result<Vec<NamedText>, String> {
+    list_events_in(Path::new(&folder))
+}
+
+/// Writes one event file (JSON text or a PNG image, given as base64) into the events folder.
+#[tauri::command]
+fn write_event_file(folder: String, name: String, b64: String) -> Result<String, String> {
+    safe_event_name(&name)?;
+    let dir = PathBuf::from(&folder);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let bytes = B64.decode(b64.as_bytes()).map_err(|e| e.to_string())?;
+    let path = dir.join(&name);
+    fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path.to_string_lossy().into())
+}
+
+#[tauri::command]
+fn delete_event_file(folder: String, name: String) -> Result<(), String> {
+    safe_event_name(&name)?;
+    let path = Path::new(&folder).join(&name);
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 /// 16 kHz mono 16-bit PCM of part of a WAV, for finding and transcribing speech.
 #[tauri::command]
 async fn speech_excerpt(path: String, start_s: f64, dur_s: f64, channel: i32) -> Result<Excerpt, String> {
@@ -309,6 +380,27 @@ mod tests {
     }
 
     #[test]
+    fn events_folder_write_list_delete_and_refuse_paths() {
+        let dir = std::env::temp_dir().join("rfe_events_test");
+        let _ = fs::remove_dir_all(&dir);
+        let folder = dir.to_string_lossy().to_string();
+        assert!(list_event_files(folder.clone()).unwrap().is_empty(), "a folder not made yet is empty");
+        write_event_file(folder.clone(), "NAH-01.json".into(), B64.encode(b"{\"format\":\"rthoptera-collection-event\"}")).unwrap();
+        write_event_file(folder.clone(), "NAH-01.png".into(), B64.encode([137u8, 80, 78, 71])).unwrap();
+        let l = list_event_files(folder.clone()).unwrap();
+        assert_eq!(l.len(), 1, "only the .json");
+        assert_eq!(l[0].name, "NAH-01.json");
+        assert!(l[0].text.contains("rthoptera-collection-event"));
+        for bad in ["../x.json", "a/b.json", "a\\b.json", ".hidden.json", "x.exe", "", "C:x.json"] {
+            assert!(write_event_file(folder.clone(), bad.into(), B64.encode(b"x")).is_err(), "{bad}");
+            assert!(delete_event_file(folder.clone(), bad.into()).is_err(), "{bad}");
+        }
+        delete_event_file(folder.clone(), "NAH-01.json".into()).unwrap();
+        delete_event_file(folder.clone(), "NAH-01.json".into()).unwrap(); // already gone: fine
+        assert!(list_event_files(folder).unwrap().is_empty());
+    }
+
+    #[test]
     fn scan_finds_records_wavs_and_zips() {
         let base = std::env::temp_dir().join("rfe_scan_test");
         let _ = fs::remove_dir_all(&base);
@@ -333,7 +425,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_folder, scan_folder, extract_zips, wav_excerpt, read_file_base64, read_range_base64, speech_excerpt, export_records])
+        .invoke_handler(tauri::generate_handler![pick_folder, scan_folder, extract_zips, wav_excerpt, read_file_base64, read_range_base64, speech_excerpt, export_records, list_event_files, write_event_file, delete_event_file])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

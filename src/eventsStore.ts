@@ -1,0 +1,155 @@
+// Collection events, kept as files in one folder the user chooses (remembered between sessions):
+// <code>.json for each event ("rthoptera-collection-event") and <code>.png for its map image.
+// Any session — or another computer that opens the same folder — sees the same events.
+//
+// What is written: what the user entered (code, place, collector, notes, start and end, the
+// points and whether they make a transect or an area) and what follows from it, in Darwin Core
+// terms where there is one: the centroid (decimalLatitude/Longitude), the footprint
+// (footprintWKT, and as GeoJSON), coordinateUncertaintyInMeters, eventDate as "start/end", and
+// the transect's length or the area's surface.
+
+import { areaM2, centroid, convexHull, flatArea, footprintGeoJson, footprintWkt, lengthM, uncertaintyM, type Kind, type Pt } from './eventGeo';
+import type { Collection } from './captivity';
+
+export const FORMAT = 'rthoptera-collection-event';
+
+export type EventFile = {
+  code: string;
+  locality: string;
+  country: string;
+  countryIso3: string | null;
+  collector: string;
+  notes: string;
+  start: string; // local date and time, "2026-10-02T21:00" (or just a date)
+  end: string;
+  kind: Kind;
+  points: Pt[];
+  mapImage: string | null; // file name of the saved map view, next to the event
+  createdUtc: string;
+  updatedUtc: string;
+};
+
+export function emptyEvent(nowIso: string): EventFile {
+  return { code: '', locality: '', country: '', countryIso3: null, collector: '', notes: '', start: '', end: '', kind: 'points', points: [], mapImage: null, createdUtc: nowIso, updatedUtc: nowIso };
+}
+
+/** What follows from the points: centroid, footprint, size, uncertainty. */
+export function derived(e: EventFile) {
+  const c = centroid(e.points, e.kind);
+  const ring = e.kind === 'area' ? convexHull(e.points) : [];
+  return {
+    centroid: c,
+    footprintWkt: footprintWkt(e.points, e.kind),
+    footprintGeoJson: footprintGeoJson(e.points, e.kind),
+    lengthM: e.kind === 'transect' && e.points.length > 1 ? Math.round(lengthM(e.points) * 10) / 10 : null,
+    areaM2: e.kind === 'area' && ring.length >= 3 && !flatArea(e.points) ? Math.round(areaM2(ring)) : null,
+    flat: e.kind === 'area' && e.points.length >= 2 && flatArea(e.points), // all on a line: no area
+    uncertaintyM: (() => {
+      const u = uncertaintyM(e.points, c);
+      return u === null ? null : Math.ceil(u);
+    })(),
+  };
+}
+
+/** "2026-10-02T21:00/2026-10-02T23:30" (Darwin Core eventDate), or one of them, or ''. */
+export function eventDate(e: EventFile): string {
+  if (e.start && e.end && e.end !== e.start) return e.start + '/' + e.end;
+  return e.start || e.end || '';
+}
+
+/** "2026-10-02", "2026-10-02T21:00" or "" — anything else is not a date (and time). */
+export function cleanDateTime(s: string): string | null {
+  const v = s.trim().replace(' ', 'T');
+  if (!v) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(v);
+  if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31 || (m[4] && (+m[4] > 23 || +m[5] > 59))) return null;
+  return v;
+}
+
+const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
+
+export function toJson(e: EventFile): string {
+  const d = derived(e);
+  return JSON.stringify(
+    {
+      format: FORMAT,
+      version: 1,
+      code: e.code,
+      locality: e.locality,
+      country: e.country,
+      country_iso3: e.countryIso3,
+      collector: e.collector,
+      notes: e.notes,
+      start_local: e.start || null,
+      end_local: e.end || null,
+      event_date: eventDate(e) || null, // Darwin Core eventDate
+      geometry_kind: e.kind, // points | transect | area
+      points: e.points.map((q) => [r6(q.lat), r6(q.lon)]), // [latitude, longitude], in order
+      centroid: d.centroid ? { latitude: r6(d.centroid.lat), longitude: r6(d.centroid.lon) } : null,
+      footprint_wkt: d.footprintWkt, // Darwin Core footprintWKT (longitude first)
+      footprint_geojson: d.footprintGeoJson,
+      transect_length_m: d.lengthM,
+      area_m2: d.areaM2,
+      coordinate_uncertainty_m: d.uncertaintyM, // Darwin Core coordinateUncertaintyInMeters
+      map_image: e.mapImage,
+      created_utc: e.createdUtc,
+      updated_utc: e.updatedUtc,
+    },
+    null,
+    2,
+  );
+}
+
+const s = (v: unknown) => (typeof v === 'string' ? v : '');
+
+export function fromJson(text: string): EventFile | null {
+  let j: any;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!j || j.format !== FORMAT || typeof j.code !== 'string' || !j.code.trim()) return null;
+  const pts: Pt[] = Array.isArray(j.points)
+    ? j.points.filter((p: any) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map((p: number[]) => ({ lat: +p[0], lon: +p[1] }))
+    : [];
+  return {
+    code: j.code.trim(),
+    locality: s(j.locality),
+    country: s(j.country),
+    countryIso3: s(j.country_iso3) || null,
+    collector: s(j.collector),
+    notes: s(j.notes),
+    start: s(j.start_local),
+    end: s(j.end_local),
+    kind: j.geometry_kind === 'transect' || j.geometry_kind === 'area' ? j.geometry_kind : 'points',
+    points: pts,
+    mapImage: s(j.map_image) || null,
+    createdUtc: s(j.created_utc),
+    updatedUtc: s(j.updated_utc),
+  };
+}
+
+/** The file name for a code: letters, digits and . _ - ( ) kept, anything else as "_". */
+export function fileBase(code: string): string {
+  return code.trim().replace(/[^\p{L}\p{N}._() -]/gu, '_').replace(/^\.+/, '_').slice(0, 100) || 'event';
+}
+
+/** What a record linked to the event receives (catalogue.ts applyEvent). */
+export function asCollection(e: EventFile): Collection & { extra: Record<string, unknown> } {
+  const d = derived(e);
+  return {
+    country: e.country,
+    countryIso3: e.countryIso3,
+    locality: e.locality,
+    lat: d.centroid ? r6(d.centroid.lat) : null,
+    lon: d.centroid ? r6(d.centroid.lon) : null,
+    date: (e.start || e.end).slice(0, 10),
+    collector: e.collector,
+    extra: {
+      collection_event_date: eventDate(e) || undefined,
+      collection_footprint_wkt: d.footprintWkt || undefined,
+      collection_coordinate_uncertainty_m: d.uncertaintyM ?? undefined,
+    },
+  };
+}

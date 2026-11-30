@@ -7,9 +7,10 @@
 // what a record is missing: nothing typed or measured is ever replaced.
 //
 // Collection events: when individuals are collected before they have specimen IDs, a code for the
-// collecting event (one place and date, one point on the map) groups them: every recording (or
-// specimen) with that code gets the event's site, date and collector. Stored in the record as
-// specimen.collection_event.
+// collecting event groups them: every recording (or specimen) with that code gets the event's
+// site (its centroid), date, collector and footprint. The events themselves are kept as files in
+// one folder (eventsStore.ts, managed in the Collection events window); here they are applied.
+// Stored in the record as specimen.collection_event.
 
 import { collectionOf, isCaptive, setCaptive, setCollection, type Collection } from './captivity';
 import { parseLatLon } from './position';
@@ -27,7 +28,9 @@ export type Specimen = {
 
 export type CollectionEvent = {
   code: string; // e.g. "NAH-2026-10-02"
-  collection: Collection; // where (one point), when and by whom
+  collection: Collection; // where (its centroid), when and by whom
+  // more of the event for the record's specimen block (footprint WKT, date interval, uncertainty)
+  extra?: Record<string, unknown>;
 };
 
 const KEY = 'rfe_specimens';
@@ -262,46 +265,6 @@ export function applyCatalogue(records: FieldRecord[], list: Specimen[], events:
 }
 
 // ---------------------------------------------------------------- collection events
-const EVENTS_KEY = 'rfe_collection_events';
-
-export function loadEvents(store: Store | null = ls()): CollectionEvent[] {
-  try {
-    const v = JSON.parse(store?.getItem(EVENTS_KEY) || '[]');
-    return Array.isArray(v) ? v.filter((e) => e && typeof e.code === 'string' && e.code.trim() && e.collection) : [];
-  } catch {
-    return [];
-  }
-}
-export function saveEvents(list: CollectionEvent[], store: Store | null = ls()) {
-  store?.setItem(EVENTS_KEY, JSON.stringify(list));
-}
-
-/** Adds or replaces events (by code). */
-export function upsertEvents(entries: CollectionEvent[], store: Store | null = ls()): { added: number; updated: number } {
-  const list = loadEvents(store);
-  const at = new Map(list.map((e, i) => [idKey(e.code), i]));
-  let added = 0;
-  let updated = 0;
-  for (const e of entries) {
-    const k = idKey(e.code);
-    if (!k) continue;
-    if (at.has(k)) {
-      list[at.get(k)!] = e;
-      updated++;
-    } else {
-      at.set(k, list.length);
-      list.push(e);
-      added++;
-    }
-  }
-  saveEvents(list, store);
-  return { added, updated };
-}
-
-export function removeEvent(code: string, store: Store | null = ls()) {
-  saveEvents(loadEvents(store).filter((e) => idKey(e.code) !== idKey(code)), store);
-}
-
 export function findEvent(code: string, list: CollectionEvent[]): CollectionEvent | null {
   const k = idKey(code);
   return k ? list.find((e) => idKey(e.code) === k) ?? null : null;
@@ -385,5 +348,14 @@ export function applyEvent(r: FieldRecord, e: CollectionEvent | null): string[] 
     }
   }
   if (Object.keys(patch).length) setCollection(r, patch);
+  // the event's footprint, date interval and uncertainty, where the record has none
+  const sp = (r.raw.specimen = r.raw.specimen || {});
+  let more = false;
+  for (const [k, v] of Object.entries(e.extra || {})) {
+    if (v === undefined || v === null || v === '' || (sp[k] !== undefined && sp[k] !== null && sp[k] !== '')) continue;
+    sp[k] = v;
+    more = true;
+  }
+  if (more) filled.push('collection_footprint');
   return filled;
 }

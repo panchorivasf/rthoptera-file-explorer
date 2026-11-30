@@ -17,6 +17,7 @@
           <button type="button" id="btn-field" class="btn primary" data-i18n>Open Field folder</button>
           <button type="button" id="btn-audio" class="btn" data-i18n>Add recorder audio</button>
           <button type="button" id="btn-names" class="btn" data-i18n>Names…</button>
+          <button type="button" id="btn-events" class="btn" title="Collecting events: code, dates, a transect or an area on the map; given to the recordings that carry their code" data-i18n data-i18n-title>Collection events…</button>
           <button type="button" id="btn-specimens" class="btn" title="What is known about each specimen (species, where it was collected), given to every recording of it" data-i18n data-i18n-title>Specimens…</button>
           <button type="button" id="btn-complete" class="btn" disabled title="Look up the place, elevation and weather that Rthoptera Field could not get without signal" data-i18n data-i18n-title>Complete missing data…</button>
           <button type="button" id="btn-export" class="btn accent" disabled data-i18n>Export for Rthoptera Desk…</button>
@@ -128,6 +129,28 @@
         </form>
       </dialog>
 
+      <dialog id="events-dialog" class="dialog events-dialog">
+        <div class="ev-shell">
+          <header class="ev-head">
+            <h2 data-i18n>Collection events</h2>
+            <p class="hint" id="ev-folder"></p>
+            <button type="button" class="btn" id="ev-close" data-i18n>Close</button>
+          </header>
+          <aside class="ev-side">
+            <div class="row wrap">
+              <button type="button" class="btn accent" id="ev-new" data-i18n>New event</button>
+              <button type="button" class="btn" id="ev-import" title="Columns: collection_event (or code), locality, country, latitude, longitude (or coordinates), collection_date, collector" data-i18n data-i18n-title>Import CSV…</button>
+              <input type="file" id="ev-csv" accept=".csv,.txt,text/csv" hidden />
+            </div>
+            <ul class="ev-list" id="ev-list"></ul>
+          </aside>
+          <section class="ev-main">
+            <p class="hint ev-msg" id="ev-msg"></p>
+            <div id="ev-editor"></div>
+          </section>
+        </div>
+      </dialog>
+
       <dialog id="specimens-dialog" class="dialog dialog-wide">
         <form method="dialog" class="dialog-form">
           <h2 data-i18n>Specimen catalogue</h2>
@@ -141,15 +164,7 @@
           <p class="hint" data-i18n>Columns, in any order (English, Spanish, Italian or Portuguese names): specimen_id, species, sex, captive, locality, country, latitude, longitude (or coordinates), collection_date, collector.</p>
           <ul class="results" id="spec-results"></ul>
           <div class="spec-table-wrap"><table class="spec-table" id="spec-table"></table></div>
-          <h3 data-i18n>Collection events</h3>
-          <p class="hint" data-i18n>For individuals collected before they have specimen IDs: a code for the collecting event (one place, one date) gives its site, date and collector to every recording, or specimen, with that code.</p>
-          <p class="hint" id="ev-summary"></p>
-          <div class="row wrap">
-            <button type="button" id="ev-import" class="btn" data-i18n>Import collection events (CSV)…</button>
-            <input type="file" id="ev-file" accept=".csv,.txt,text/csv" hidden />
-            <span class="hint" data-i18n>Columns: collection_event (or code), locality, country, latitude, longitude (or coordinates), collection_date, collector.</span>
-          </div>
-          <div class="spec-table-wrap"><table class="spec-table" id="ev-table"></table></div>
+          <p class="hint" data-i18n>Specimens collected together can share a collection event (Collection events…, in the top bar): a specimen_id file may name it in a collection_event column.</p>
           <div class="dialog-actions">
             <button type="button" id="spec-clear" class="btn ghost" data-i18n>Empty the catalogue</button>
             <button type="submit" value="close" class="btn" data-i18n>Close</button>

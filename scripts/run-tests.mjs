@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts src/catalogue.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts src/catalogue.ts src/eventGeo.ts src/eventsStore.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -594,8 +594,7 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(ev.skipped, 1);
   assert.equal(C.eventsFromCsv('locality\nX\n').error, 'no event code column');
   assert.equal(C.eventsFromCsv('code,locality\nE1,X\n').entries[0].code, 'E1', 'a plain "code" column in an events file');
-  assert.deepEqual(C.upsertEvents(ev.entries, store), { added: 2, updated: 0 });
-  const events = C.loadEvents(store);
+  const events = ev.entries; // (kept as files in the events folder; see eventsStore)
 
   // a recording with only the event code (no specimen ID yet): it gets the event's site
   const mk = (name) => { const r = parseRecord(rec(name, '2026-11-28T21:00:00')); r.id = name; C.setSpecimenId(r, ''); return r; };
@@ -626,11 +625,80 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   setCollection(d, { locality: 'Cañete', lat: -37.8, lon: -73.4 });
   assert.deepEqual(C.eventFromRecord(d), { code: 'NEW-1', collection: { ...collectionOf(d) } });
   assert.equal(C.eventFromRecord(mk('E')), null);
-  C.removeEvent('nah-01', store);
-  assert.deepEqual(C.loadEvents(store).map((e) => e.code), ['CON-03']);
   // exported with the record
   const ex = planExport([{ record: b, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([['B', 'B']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
   assert.equal(JSON.parse(ex[0].jsonText).specimen.collection_event, 'CON-03');
+}
+
+// --- collection events as files: geometry (transect, area), Darwin Core metadata, linked records
+{
+  const G = req('./eventGeo.js');
+  const S = req('./eventsStore.js');
+  const C = req('./catalogue.js');
+  const { collectionOf } = req('./captivity.js');
+  const near = (a, b, tol) => Math.abs(a - b) <= tol;
+  // distances and sizes against known values
+  assert.ok(near(G.distanceM({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 111195, 5), '1° of latitude');
+  // a square of about 100 m × 100 m at 38°S (0.0009° lat ≈ 100 m; lon scaled by cos 38°)
+  const dLat = 100 / 111195, dLon = 100 / (111195 * Math.cos((38 * Math.PI) / 180));
+  const sq = [{ lat: -38, lon: -73 }, { lat: -38, lon: -73 + dLon }, { lat: -38 + dLat, lon: -73 + dLon }, { lat: -38 + dLat, lon: -73 }];
+  const inner = { lat: -38 + dLat / 2, lon: -73 + dLon / 2 };
+  const hull = G.convexHull([...sq, inner, sq[0]]);
+  assert.equal(hull.length, 4, 'the inner point and the repeat are not on the hull');
+  assert.ok(near(G.areaM2(hull), 10000, 15), 'area ' + G.areaM2(hull));
+  const ca = G.centroid([...sq, inner], 'area');
+  assert.ok(near(ca.lat, inner.lat, 1e-7) && near(ca.lon, inner.lon, 1e-7), 'the area centroid is the middle');
+  assert.ok(near(G.lengthM([sq[0], sq[1], sq[2]]), 200, 0.5), 'transect length');
+  // a transect's centroid is weighted by length: an L with a long and a short leg
+  const ct = G.centroid([{ lat: 0, lon: 0 }, { lat: 0, lon: 0.003 }, { lat: 0.001, lon: 0.003 }], 'transect');
+  assert.ok(ct.lon > 0.0015 && ct.lat < 0.0005, 'pulled towards the long leg');
+  assert.ok(near(G.uncertaintyM([...sq], ca), Math.hypot(50, 50), 1), 'radius to the farthest point');
+  // footprints, longitude first
+  assert.equal(G.footprintWkt([{ lat: -37.5, lon: -73.25 }], 'points'), 'POINT (-73.25 -37.5)');
+  assert.equal(G.footprintWkt([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], 'transect'), 'LINESTRING (2 1, 4 3)');
+  assert.ok(/^POLYGON \(\(.*\)\)$/.test(G.footprintWkt(sq, 'area')));
+  const ring = G.footprintGeoJson(sq, 'area').coordinates[0];
+  assert.deepEqual(ring[0], ring[ring.length - 1], 'a closed ring');
+  assert.equal(G.footprintWkt([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], 'points'), 'MULTIPOINT ((2 1), (4 3))');
+  assert.equal(G.footprintWkt([], 'area'), null);
+  assert.ok(G.fitZoom(sq, 1600, 1000) >= 15, 'a 100 m square is shown close up');
+  // points all on a line (the demo's records, along a road): an "area" of them is that line
+  const line = [{ lat: -38.0097, lon: -73.2295 }, { lat: -38.0089, lon: -73.2303 }, { lat: -38.0085, lon: -73.2307 }, { lat: -38.0116, lon: -73.2276 }];
+  assert.ok(G.flatArea(line));
+  assert.ok(/^LINESTRING \(-73\.2307 -38\.0085, -73\.2276 -38\.0116\)$/.test(G.footprintWkt(line, 'area')) || /^LINESTRING \(-73\.2276 -38\.0116, -73\.2307 -38\.0085\)$/.test(G.footprintWkt(line, 'area')), G.footprintWkt(line, 'area'));
+  const cl = G.centroid(line, 'area');
+  assert.ok(near(cl.lat, (-38.0085 - 38.0116) / 2, 1e-6) && near(cl.lon, (-73.2307 - 73.2276) / 2, 1e-6), "the line's middle");
+  const dl = S.derived({ ...S.emptyEvent('x'), kind: 'area', points: line });
+  assert.deepEqual([dl.areaM2, dl.flat], [null, true]);
+  assert.equal(G.footprintGeoJson(line, 'area').type, 'LineString');
+
+  // the file: written and read back the same; derived values in Darwin Core terms
+  const e = { ...S.emptyEvent('2026-11-29T00:00:00Z'), code: 'NAH-01', locality: 'Nahuelbuta', country: 'Chile', collector: 'F. Rivas', start: '2026-10-02T21:00', end: '2026-10-02T23:30', kind: 'area', points: [...sq, inner] };
+  const j = JSON.parse(S.toJson(e));
+  assert.equal(j.format, 'rthoptera-collection-event');
+  assert.equal(j.event_date, '2026-10-02T21:00/2026-10-02T23:30', 'eventDate, start/end');
+  assert.ok(/^POLYGON/.test(j.footprint_wkt));
+  assert.ok(near(j.area_m2, 10000, 15) && j.transect_length_m === null);
+  assert.ok(j.coordinate_uncertainty_m >= 70 && j.coordinate_uncertainty_m <= 72);
+  assert.deepEqual(S.fromJson(S.toJson(e)), { ...e, points: e.points.map((q) => ({ lat: +q.lat.toFixed(6), lon: +q.lon.toFixed(6) })) }, 'round trip');
+  assert.equal(S.fromJson('{"format":"something else","code":"x"}'), null);
+  assert.equal(S.fromJson('not json'), null);
+  assert.deepEqual(['2026-10-02', '2026-10-02 21:00', '2026-10-02T21:00', '', '02/10/2026', '2026-10-02 25:00'].map(S.cleanDateTime), ['2026-10-02', '2026-10-02T21:00', '2026-10-02T21:00', '', null, null]);
+  assert.equal(S.fileBase('NAH 01/2026:a'), 'NAH 01_2026_a');
+  assert.equal(S.fileBase('..x'), '_x');
+
+  // a record linked to the event: its centroid, start date, collector, footprint and interval
+  const ev = (() => { const { extra, ...collection } = S.asCollection(e); return { code: e.code, collection, extra }; })();
+  const r = parseRecord(rec('R1', '2026-10-02T21:30:00'));
+  C.setSpecimenId(r, '');
+  C.setCollectionEvent(r, 'nah-01');
+  const filled = C.applyCatalogue([r], [], [ev])[0].filled;
+  assert.ok(filled.includes('collection_footprint') && filled.includes('collection_position'), filled.join());
+  const c = collectionOf(r);
+  assert.ok(near(c.lat, inner.lat, 1e-6) && c.date === '2026-10-02' && c.collector === 'F. Rivas');
+  assert.ok(/^POLYGON/.test(r.raw.specimen.collection_footprint_wkt));
+  assert.equal(r.raw.specimen.collection_event_date, '2026-10-02T21:00/2026-10-02T23:30');
+  assert.ok(r.raw.specimen.collection_coordinate_uncertainty_m > 0);
 }
 
 console.log('all explorer logic tests passed');

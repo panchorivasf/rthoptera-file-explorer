@@ -25,7 +25,7 @@ for (const [attr, flag] of [['title', 'data-i18n-title'], ['placeholder', 'data-
   }
 }
 // t('…') / t("…") in code
-for (const f of ['src/main.ts', 'src/spectrogram.ts']) {
+for (const f of ['src/main.ts', 'src/spectrogram.ts', 'src/eventsManager.ts']) {
   const src = readFileSync(f, 'utf8');
   // t('…') in main.ts, tr('…') in spectrogram.ts (where t is a time)
   for (const m of src.matchAll(/\b(?:t|tr)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)) keys.add(norm(m[2].replace(/\\'/g, "'")));

@@ -11,7 +11,9 @@ import { recordFromGuano } from './guano';
 import { downloadModel, forgetModel, storedModel, type ModelSize } from './speech';
 import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
 import { findSpokenNotes, transcribeVoiceNote } from './voice';
-import { applyCatalogue, applyEvent, applySpecimen, collectionEventOf, eventFromRecord, eventsFromCsv, findEvent, findSpecimen, loadCatalogue, loadEvents, removeEvent, removeSpecimen, saveCatalogue, saveEvents, setCollectionEvent, setSpecimenId, specimenFromRecord, specimensFromCsv, upsert, upsertEvents } from './catalogue';
+import { applyCatalogue, applyEvent, applySpecimen, collectionEventOf, findEvent, findSpecimen, loadCatalogue, removeSpecimen, saveCatalogue, setCollectionEvent, setSpecimenId, specimenFromRecord, specimensFromCsv, upsert, type CollectionEvent } from './catalogue';
+import { createEventsManager, pointFrom } from './eventsManager';
+import { asCollection, type EventFile } from './eventsStore';
 import { cleanDate, collectionOf, isCaptive, setCaptive, setCollection, setCollectionPosition, completeCollectionPlaces } from './captivity';
 import { clearManualPosition, formatLatLon, isManualPosition, parseLatLon, setPosition } from './position';
 import { forgetSpecies, rememberSpecies, speciesChoices } from './speciesMemory';
@@ -128,7 +130,7 @@ async function addFolder(kind: 'field' | 'audio') {
   const shown = scan.root || path;
   (kind === 'field' ? state.fieldRoots : state.audioRoots).push(shown);
   // recordings of specimens in the catalogue get what is known of them (only empty fields)
-  if (nRec) applyCatalogue([...state.records.values()], (catalogue = loadCatalogue()), (events = loadEvents()));
+  if (nRec) applyCatalogue([...state.records.values()], (catalogue = loadCatalogue()), events);
   repair(true);
   const counts = { path: shown, r: nRec, w: nWav };
   if (kind === 'field' && !nRec) status('{path}: {r} record(s) and {w} WAV file(s) added. No Rthoptera Field records found there.', counts);
@@ -413,7 +415,7 @@ function renderCaptivity(r: FieldRecord) {
       <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="cap-temp" type="text" inputmode="decimal" value="${r.tempC === null ? '' : esc(r.tempC)}" placeholder="24.5" /></div>
       <p class="label">${esc(t('Where the specimen was collected'))}</p>
       <div class="row"><span class="cap-label">${esc(t('Collection event'))}</span><input id="cap-event" type="text" spellcheck="false" list="dl-events" value="${esc(collectionEventOf(r))}" placeholder="NAH-01" />
-        ${collectionEventOf(r).trim() ? `<button type="button" class="btn small" id="cap-event-save">${esc(findEvent(collectionEventOf(r), events) ? t('Update the event') : t('Save as a collection event'))}</button>` : ''}</div>
+        ${collectionEventOf(r).trim() ? `<button type="button" class="btn small" id="cap-event-save">${esc(findEvent(collectionEventOf(r), events) ? t('Open the event') : t('Make this collection event…'))}</button>` : ''}</div>
       <datalist id="dl-events">${events.map((e) => `<option value="${esc(e.code)}">${esc([e.collection.locality, e.collection.date].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>
       ${eventNote && eventNote.id === r.id ? `<p class="taxon">${esc(eventNote.text)}</p>` : ''}
       <div class="row"><input id="cap-pos" type="text" spellcheck="false" placeholder="-33.47643, -70.93716" value="${esc(coords)}" />
@@ -471,14 +473,12 @@ function renderCaptivity(r: FieldRecord) {
   evSave?.addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed code
   evSave?.addEventListener('click', () => {
     setCollectionEvent(r, evIn.value);
-    const e = eventFromRecord(r);
-    if (!e) return;
-    upsertEvents([e]);
-    events = loadEvents();
-    // the other recordings from this event get its site
-    const others = applyCatalogue(state.pairs.map((p) => p.record).filter((x) => x !== r), catalogue, events);
-    eventNote = { id: r.id, text: others.length ? t('Saved; {n} other recording(s) from this event completed.', { n: others.length }) : t('Saved as a collection event.') };
-    afterCatalogue();
+    const code = collectionEventOf(r).trim();
+    if (!code) return;
+    if (findEvent(code, events)) return void evManager.show(code);
+    // a new event, started from what this record says about where it was collected
+    const c = collectionOf(r);
+    void evManager.show(null, { code, locality: c.locality, country: c.country, countryIso3: c.countryIso3, collector: c.collector, start: c.date, points: pointFrom(c.lat, c.lon) });
   });
   const pos = $('cap-pos') as HTMLInputElement;
   const applyPos = () => {
@@ -550,7 +550,24 @@ function speciesChips(r: FieldRecord): string {
 
 // ---------------------------------------------------------------- specimen ID and the catalogue
 let catalogue = loadCatalogue();
-let events = loadEvents(); // collection events (catalogue.ts)
+// the collection events, kept as files in their folder (eventsStore.ts), managed in their own window
+let events: CollectionEvent[] = [];
+const asCatalogueEvent = (f: EventFile): CollectionEvent => {
+  const { extra, ...collection } = asCollection(f);
+  return { code: f.code, collection, extra };
+};
+const evManager = createEventsManager({
+  onChange: (files) => {
+    events = files.map(asCatalogueEvent);
+    // the recordings carrying an event's code get what it now says (only empty fields)
+    if (state.pairs.length && applyCatalogue(state.pairs.map((p) => p.record), catalogue, events).length) afterCatalogue();
+    else if (state.selected) renderDock();
+  },
+  linkedCount: (code) => state.pairs.filter((p) => collectionEventOf(p.record).trim().toLowerCase() === code.trim().toLowerCase()).length,
+  fetchJson: (url) => fetchJson(url),
+});
+void evManager.reload(); // the events folder, read at start
+$('btn-events').addEventListener('click', () => void evManager.show());
 let specimenNote: { id: string; text: string } | null = null;
 
 function specimenRow(r: FieldRecord): string {
@@ -600,20 +617,6 @@ function afterCatalogue() {
 
 function renderSpecimensDialog() {
   catalogue = loadCatalogue();
-  events = loadEvents();
-  const usedEv = new Set(state.pairs.map((p) => collectionEventOf(p.record).trim().toLowerCase()).filter(Boolean));
-  $('ev-summary').textContent = events.length
-    ? t('{n} collection event(s); {k} of them in the records opened.', { n: events.length, k: events.filter((e) => usedEv.has(e.code.trim().toLowerCase())).length })
-    : t('No collection events yet.');
-  $('ev-table').innerHTML = events.length
-    ? `<tr><th>${esc(t('Collection event'))}</th><th>${esc(t('Collected at'))}</th><th>${esc(t('Coordinates'))}</th><th>${esc(t('Collection date'))}</th><th>${esc(t('Collector'))}</th><th></th></tr>` +
-      events
-        .map((e) => {
-          const c = e.collection;
-          return `<tr><td>${esc(e.code)}</td><td>${esc([c.locality, c.country].filter(Boolean).join(', '))}</td><td>${c.lat !== null ? esc(formatLatLon({ lat: c.lat, lon: c.lon! })) : ''}</td><td>${esc(c.date)}</td><td>${esc(c.collector)}</td><td><button type="button" data-del-ev="${esc(e.code)}" title="${esc(t('Remove'))}">×</button></td></tr>`;
-        })
-        .join('')
-    : '';
   const used = new Set(state.pairs.map((p) => p.record.specimenId.trim().toLowerCase()).filter(Boolean));
   const inUse = catalogue.filter((s) => used.has(s.id.trim().toLowerCase())).length;
   $('spec-summary').textContent = catalogue.length
@@ -659,36 +662,6 @@ $('spec-file').addEventListener('change', async (e) => {
   renderSpecimensDialog();
   afterCatalogue();
 });
-$('ev-import').addEventListener('click', () => ($('ev-file') as HTMLInputElement).click());
-$('ev-file').addEventListener('change', async (e) => {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = '';
-  if (!f) return;
-  const res = eventsFromCsv(await f.text());
-  const out = $('spec-results');
-  if (res.error) {
-    out.innerHTML = `<li class="warn">${esc(res.error === 'no event code column' ? t('No collection event column was found in {file}.', { file: f.name }) : t('{file} has no rows.', { file: f.name }))}</li>`;
-    return;
-  }
-  const { added, updated } = upsertEvents(res.entries);
-  events = loadEvents();
-  const applied = applyCatalogue(state.pairs.map((p) => p.record), catalogue, events);
-  out.innerHTML =
-    `<li><b>${esc(t('{f}: {a} collection event(s) added, {u} updated.', { f: f.name, a: added, u: updated }))}</b></li>` +
-    `<li>${esc(t('{n} recording(s) completed from the catalogue.', { n: applied.length }))}</li>` +
-    (res.skipped ? `<li class="warn">${esc(t('{n} row(s) without a code were left out.', { n: res.skipped }))}</li>` : '') +
-    (res.unknownColumns.length ? `<li class="muted">${esc(t('Columns not used: {c}', { c: res.unknownColumns.join(', ') }))}</li>` : '');
-  renderSpecimensDialog();
-  afterCatalogue();
-});
-$('ev-table').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest('button[data-del-ev]') as HTMLElement | null;
-  if (!b) return;
-  removeEvent(b.dataset.delEv!);
-  renderSpecimensDialog();
-  renderDock();
-});
 $('spec-table').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button[data-del]') as HTMLElement | null;
   if (!b) return;
@@ -697,10 +670,8 @@ $('spec-table').addEventListener('click', (e) => {
   renderDock();
 });
 $('spec-clear').addEventListener('click', () => {
-  const n = catalogue.length + events.length;
-  if (!n || !confirm(t('Remove all {n} specimen(s) and collection event(s) from the catalogue? The records keep what they were given.', { n }))) return;
+  if (!catalogue.length || !confirm(t('Remove all {n} specimen(s) from the catalogue? The records keep what they were given.', { n: catalogue.length }))) return;
   saveCatalogue([]);
-  saveEvents([]);
   renderSpecimensDialog();
   renderDock();
 });
@@ -1162,6 +1133,7 @@ const fieldLabel = (f: string) =>
     captive: t('captivity'),
     collection_position: t('collection coordinates'),
     collection_event: t('collection event'),
+    collection_footprint: t('collection footprint'),
     collection_date: t('collection date'),
     collection_collector: t('collector'),
   })[f] ?? f;

@@ -54,6 +54,36 @@ export const speechExcerpt = (path: string, startS: number, durS: number, channe
 export const readRangeBase64 = (path: string, offset: number, len: number) =>
   isDemo() ? Promise.reject(new Error('demo')) : invoke<string>('read_range_base64', { path, offset, len });
 
+// ---- the collection events folder (one .json per event, and its .png map view)
+// In the browser demo the files are kept in localStorage, so the module can be tried there too.
+export type NamedText = { name: string; text: string };
+const DEMO_EVENTS = 'rfe_demo_event_files';
+const demoFiles = (): Record<string, string> => JSON.parse(localStorage.getItem(DEMO_EVENTS) || '{}');
+export const listEventFiles = async (folder: string): Promise<NamedText[]> => {
+  if (!isDemo()) return invoke<NamedText[]>('list_event_files', { folder });
+  return Object.entries(demoFiles())
+    .filter(([n]) => n.toLowerCase().endsWith('.json'))
+    .map(([name, b64]) => ({ name, text: new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))) }));
+};
+export const writeEventFile = async (folder: string, name: string, b64: string): Promise<string> => {
+  if (!isDemo()) return invoke<string>('write_event_file', { folder, name, b64 });
+  localStorage.setItem(DEMO_EVENTS, JSON.stringify({ ...demoFiles(), [name]: b64 }));
+  return folder + '/' + name;
+};
+export const deleteEventFile = async (folder: string, name: string): Promise<void> => {
+  if (!isDemo()) return invoke<void>('delete_event_file', { folder, name });
+  const f = demoFiles();
+  delete f[name];
+  localStorage.setItem(DEMO_EVENTS, JSON.stringify(f));
+};
+/** UTF-8 text -> base64 (for writeEventFile) */
+export const textToB64 = (t: string) => {
+  const u = new TextEncoder().encode(t);
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
 export type ExportResult = { name: string; ok: boolean; message: string };
 export const exportRecords = (outDir: string, items: ExportItem[]) =>
   isDemo()
