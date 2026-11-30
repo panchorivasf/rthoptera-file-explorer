@@ -41,7 +41,8 @@ a { color: var(--accent-hot); }
 .btn.icon { width: 38px; padding: 6px 0; }
 
 /* layout */
-.main { flex: 1 1 auto; display: grid; grid-template-columns: 360px 1fr 480px; min-height: 0; }
+/* files | the selected record | the map (all the rest) */
+.main { flex: 1 1 auto; display: grid; grid-template-columns: 360px 460px 1fr; min-height: 0; }
 .list-pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--bg1); }
 .list-head { padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .sources p { margin: 0 0 4px; font-size: 0.78rem; color: var(--muted); word-break: break-all; }
@@ -79,7 +80,7 @@ a { color: var(--accent-hot); }
 .rf-cluster span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--pin); color: #0b1410; font-weight: 700; font-size: 0.8rem; border: 2px solid #0b1410; box-shadow: 0 0 0 4px color-mix(in srgb, var(--pin) 35%, transparent), 0 2px 6px rgba(0, 0, 0, 0.5); }
 
 /* dock */
-.dock { border-left: 1px solid var(--line); background: var(--bg1); overflow-y: auto; min-height: 0; }
+.dock { border-right: 1px solid var(--line); background: var(--bg1); overflow-y: auto; min-height: 0; }
 .species-box { margin: 0 0 12px; display: grid; gap: 6px; }
 .species-box .label { margin: 0; color: var(--muted); font-size: 0.78rem; }
 .species-box .row input { flex: 1; min-width: 0; background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: inherit; font-style: italic; }
