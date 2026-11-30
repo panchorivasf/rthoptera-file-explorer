@@ -1,17 +1,24 @@
-## Rthoptera File Explorer 0.5.1
+## Rthoptera File Explorer 0.5.2
 
-**Fixed: Cancel did not cancel.** In the desktop app, a question asking you to confirm did not
-wait for the answer: what it guarded happened at once, even when you then chose **Cancel**.
-Every confirmation now waits:
+**Several recordings at once.** In the list, Ctrl-click (⌘-click on a Mac) adds or removes a
+recording, Shift-click takes a range, Ctrl+A takes every recording in the list, and Esc clears
+the selection. With several chosen, the panel shows which collection events they carry, and:
 
-- Collection events: removing all of an event's points, deleting an event, and leaving an event
-  with unsaved changes (switching to another, closing the window, or Esc);
-- emptying the specimen catalogue;
-- removing the speech model;
-- unpacking the .zip files of Field records.
+- **Link them all** gives them one event's code (and what the event says, where they have nothing);
+- **New collection event from these…** starts an event with their positions as its points and
+  their times as its start and end, and links them all once it is saved;
+- **Remove their link** takes the code away.
 
-If you used 0.5.0, check your collection events folder and your specimen catalogue: anything
-removed after a Cancel there is gone, and has to be made again.
+**Collection event for every record.** The Collection event field is no longer only in the
+Captivity box: any recording can be linked to an event.
+
+**Event dates follow the points.** Points taken from a folder keep their records' times; the
+event's start and end are the earliest and latest of them, and change as points are added,
+removed or moved, until a date is typed by hand (↻ makes them follow the points again).
+
+**Fixed: grey map views.** Where Esri has no imagery at the closest zoom (rural areas), the saved
+map view of an event showed "Map data not yet available"; it is now drawn at the closest zoom
+that has imagery.
 
 **Downloads**
 
