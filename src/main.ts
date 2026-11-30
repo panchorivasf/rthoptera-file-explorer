@@ -321,7 +321,12 @@ function renderSpecies(r: FieldRecord) {
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') input.blur();
   });
+  // Pressing the button would take the focus from the field, whose change event redraws this box
+  // and so removes the button before its click arrives (the first click was lost). The focus
+  // stays in the field; checkSpecies takes the typed name itself.
+  $('sp-gbif').addEventListener('mousedown', (e) => e.preventDefault());
   $('sp-gbif').addEventListener('click', () => void checkSpecies(r));
+  box.querySelector('[data-use]')?.addEventListener('mousedown', (e) => e.preventDefault()); // as above
   box.querySelector('[data-use]')?.addEventListener('click', (e) => {
     const name = (e.currentTarget as HTMLElement).dataset.use!;
     const m = speciesMatch && speciesMatch.id === r.id ? speciesMatch.m : null;
