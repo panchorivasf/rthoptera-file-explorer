@@ -316,7 +316,6 @@ pub fn excerpt_wav(path: &Path, start_s: f64, dur_s: f64, channel: i32) -> Resul
     if l.sample_rate == 0 || l.channels == 0 {
         return Err("no audio".into());
     }
-    let bps = ((l.bits + 7) / 8) as usize;
     let ba = l.block_align as usize;
     let total_frames = l.data_len / ba as u64;
     let file_dur = total_frames as f64 / l.sample_rate as f64;
@@ -328,6 +327,24 @@ pub fn excerpt_wav(path: &Path, start_s: f64, dur_s: f64, channel: i32) -> Resul
     let mut raw = vec![0u8; n * ba];
     f.read_exact(&mut raw).map_err(|e| e.to_string())?;
 
+    let mono = frames_to_mono(&l, &raw, n, channel);
+    let mut pcm: Vec<u8> = Vec::with_capacity(n * 2);
+    for v in mono {
+        let q = (v.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        pcm.extend_from_slice(&q.to_le_bytes());
+    }
+    Ok((
+        pcm16_wav(&pcm, l.sample_rate),
+        first as f64 / l.sample_rate as f64,
+        n as f64 / l.sample_rate as f64,
+        file_dur,
+    ))
+}
+
+/// One channel (or the mix of all, `channel < 0`) of `n` raw frames, as -1..1.
+fn frames_to_mono(l: &Layout, raw: &[u8], n: usize, channel: i32) -> Vec<f64> {
+    let bps = ((l.bits + 7) / 8) as usize;
+    let ba = l.block_align as usize;
     let is_float = l.format == 3;
     let read_one = |frame: &[u8], c: usize| -> f64 {
         let s = &frame[c * bps..c * bps + bps];
@@ -342,23 +359,71 @@ pub fn excerpt_wav(path: &Path, start_s: f64, dur_s: f64, channel: i32) -> Resul
         }
     };
     let chs = l.channels as usize;
-    let mut pcm: Vec<u8> = Vec::with_capacity(n * 2);
-    for i in 0..n {
-        let frame = &raw[i * ba..i * ba + ba];
-        let v = if channel < 0 {
-            (0..chs).map(|c| read_one(frame, c)).sum::<f64>() / chs as f64
-        } else {
-            read_one(frame, (channel as usize).min(chs - 1))
-        };
+    (0..n)
+        .map(|i| {
+            let frame = &raw[i * ba..i * ba + ba];
+            if channel < 0 {
+                (0..chs).map(|c| read_one(frame, c)).sum::<f64>() / chs as f64
+            } else {
+                read_one(frame, (channel as usize).min(chs - 1))
+            }
+        })
+        .collect()
+}
+
+/// For speech recognition: [start_s, start_s + dur_s) of one channel (or the mix), resampled to
+/// 16 kHz as 16-bit PCM (no header). A windowed-sinc low-pass (cut at 0.45 of the lower rate)
+/// keeps the speech band and stops ultrasound (bats, katydids) from folding down into it.
+/// Returns (pcm, actual start, actual duration, file duration).
+pub fn speech_16k(path: &Path, start_s: f64, dur_s: f64, channel: i32) -> Result<(Vec<u8>, f64, f64, f64), String> {
+    const OUT: f64 = 16_000.0;
+    let mut f = File::open(path).map_err(|e| e.to_string())?;
+    let l = layout(&mut f)?;
+    if l.sample_rate == 0 || l.channels == 0 {
+        return Err("no audio".into());
+    }
+    let sr = l.sample_rate as f64;
+    let ba = l.block_align as usize;
+    let total = l.data_len / ba as u64;
+    let file_dur = total as f64 / sr;
+    let start = start_s.max(0.0).min(file_dur);
+    let dur = dur_s.max(0.0).min(file_dur - start).min(600.0); // at most 10 minutes per call
+    let n_out = (dur * OUT).floor() as usize;
+    // the filter: half-width of 8 periods of the lower rate, on each side
+    let low = sr.min(OUT);
+    let fc = 0.45 * low; // Hz
+    let hw = 8.0 / low; // s
+    let pad = (hw * sr).ceil() as u64 + 2;
+    let first = ((start * sr) as u64).saturating_sub(pad);
+    let last = (((start + dur) * sr).ceil() as u64 + pad).min(total);
+    let n_in = (last - first) as usize;
+    f.seek(SeekFrom::Start(l.data_offset + first * ba as u64)).map_err(|e| e.to_string())?;
+    let mut raw = vec![0u8; n_in * ba];
+    f.read_exact(&mut raw).map_err(|e| e.to_string())?;
+    let x = frames_to_mono(&l, &raw, n_in, channel);
+
+    let pi = std::f64::consts::PI;
+    let mut pcm: Vec<u8> = Vec::with_capacity(n_out * 2);
+    for k in 0..n_out {
+        let t = start + k as f64 / OUT; // s, in the file
+        let c = t * sr - first as f64; // fractional index into x
+        let a = (c - hw * sr).ceil().max(0.0) as usize;
+        let b = ((c + hw * sr).floor().max(0.0) as usize).min(n_in.saturating_sub(1));
+        let (mut acc, mut wsum) = (0.0f64, 0.0f64);
+        for i in a..=b {
+            let d = (i as f64 - c) / sr; // s from the output instant
+            let arg = 2.0 * fc * d;
+            let sinc = if arg.abs() < 1e-12 { 1.0 } else { (pi * arg).sin() / (pi * arg) };
+            let win = 0.5 + 0.5 * (pi * d / hw).cos(); // Hann
+            let w = sinc * win;
+            acc += x[i] * w;
+            wsum += w;
+        }
+        let v = if wsum.abs() > 1e-12 { acc / wsum } else { 0.0 }; // unity gain at DC
         let q = (v.clamp(-1.0, 1.0) * 32767.0).round() as i16;
         pcm.extend_from_slice(&q.to_le_bytes());
     }
-    Ok((
-        pcm16_wav(&pcm, l.sample_rate),
-        first as f64 / l.sample_rate as f64,
-        n as f64 / l.sample_rate as f64,
-        file_dur,
-    ))
+    Ok((pcm, start, n_out as f64 / OUT, file_dur))
 }
 
 pub fn pcm16_wav(pcm: &[u8], sr: u32) -> Vec<u8> {
@@ -668,6 +733,40 @@ mod tests {
         let span = info.embedded_note.expect("voice note found after the unpadded chunk");
         assert_eq!(span, ByteSpan { offset: wamd_at + 8 + 6 + 22 + 6, len: note.len() as u64 });
         assert_eq!(&w[span.offset as usize..(span.offset + span.len) as usize], note.as_slice());
+    }
+
+    #[test]
+    fn speech_16k_keeps_speech_and_drops_ultrasound() {
+        // 48 kHz: a 1 kHz tone, plus a 20 kHz tone that must not fold down (it would land on 4 kHz)
+        let dir = std::env::temp_dir().join("rfe_wav_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("speech.wav");
+        let sr = 48000u32;
+        let pi = std::f64::consts::PI;
+        let mut pcm = Vec::new();
+        for i in 0..sr {
+            let t = i as f64 / sr as f64;
+            let v = 0.5 * (2.0 * pi * 1000.0 * t).sin() + 0.4 * (2.0 * pi * 20000.0 * t).sin();
+            pcm.extend_from_slice(&((v * 32767.0 * 0.9) as i16).to_le_bytes());
+        }
+        std::fs::write(&p, pcm16_wav(&pcm, sr)).unwrap();
+        let (out, start, dur, fdur) = speech_16k(&p, 0.25, 0.5, 0).unwrap();
+        assert_eq!(out.len(), 8000 * 2);
+        assert!((start - 0.25).abs() < 1e-9 && (dur - 0.5).abs() < 1e-9 && (fdur - 1.0).abs() < 1e-6);
+        let y: Vec<f64> = out.chunks(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f64 / 32768.0).collect();
+        let amp = |hz: f64, t0: f64| {
+            let (mut cs, mut sn) = (0.0, 0.0);
+            for (k, v) in y.iter().enumerate() {
+                let a = 2.0 * pi * hz * (t0 + k as f64 / 16000.0);
+                cs += v * a.cos();
+                sn += v * a.sin();
+            }
+            2.0 * (cs * cs + sn * sn).sqrt() / y.len() as f64
+        };
+        let a1 = amp(1000.0, 0.25);
+        assert!((a1 - 0.45).abs() < 0.02, "1 kHz kept: {a1}");
+        let alias = amp(4000.0, 0.0);
+        assert!(alias < 0.01, "no alias of the ultrasound: {alias}");
     }
 
     #[test]

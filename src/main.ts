@@ -8,6 +8,9 @@ import { createMap, pinState } from './mapView';
 import { DEFAULT_FORMAT, NameFormat, NameToken, TOKEN_LABEL, loadFormat, nameFor, saveFormat, uniqueNames } from './naming';
 import { DEFAULT_OPTIONS, Issue, pairAll, wavNaiveMs } from './pairing';
 import { recordFromGuano } from './guano';
+import { downloadModel, forgetModel, storedModel, type ModelSize } from './speech';
+import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
+import { findSpokenNotes, transcribeVoiceNote } from './voice';
 import { applyTaxonomy, completeTaxonomy, gbifUrl, needsTaxonomy, parseMatch, setSpecies, type TaxonMatch } from './taxonomy';
 import { parseRecord } from './records';
 import { createSpectrogram, decodeAudioBase64, mimeForExt } from './spectrogram';
@@ -436,7 +439,8 @@ let extrasRecord: FieldRecord | null = null;
 async function renderExtras(r: FieldRecord, w: WavInfo | null) {
   extrasRecord = r;
   const box = $('extras');
-  box.innerHTML = '<div id="extras-note"></div><p><a href="#" id="open-record-dir"></a></p>';
+  box.innerHTML = '<div id="extras-note"></div><div id="extras-speech" class="speech"></div><p><a href="#" id="open-record-dir"></a></p>';
+  void renderSpeech(r, w);
   renderExtrasText();
   $('open-record-dir').addEventListener('click', (e) => {
     e.preventDefault();
@@ -458,6 +462,133 @@ async function renderExtras(r: FieldRecord, w: WavInfo | null) {
     }
   }
 }
+// ---------------------------------------------------------------- speech (voice note, speech in the recording)
+// Transcribed on this computer (speech.ts). One job at a time; the text stays editable and goes
+// into the notes on export (transcripts.ts).
+let speechJob: { id: string; cancel: boolean; status: string } | null = null;
+const LANG_KEY = 'rfe_speech_lang';
+const SIZE_KEY = 'rfe_speech_size';
+const SPEECH_LANGS: [string, string][] = [['auto', 'detect'], ['en', 'English'], ['es', 'Español'], ['it', 'Italiano'], ['pt', 'Português'], ['fr', 'Français'], ['de', 'Deutsch']];
+
+async function renderSpeech(r: FieldRecord, w: WavInfo | null) {
+  const box = document.getElementById('extras-speech');
+  if (!box || extrasRecord !== r) return;
+  const hasNote = !!r.voiceNote || !!w?.embeddedNote;
+  if (!hasNote && !w) {
+    box.innerHTML = '';
+    return;
+  }
+  const model = await storedModel();
+  if (extrasRecord !== r) return;
+  const busy = speechJob && speechJob.id === r.id ? speechJob : null;
+  const other = !!speechJob && !busy;
+  const lang = localStorage.getItem(LANG_KEY) || 'auto';
+  const size = (localStorage.getItem(SIZE_KEY) as ModelSize) || 'base';
+  const vtext = voiceNoteText(r);
+  const spoken = spokenNotes(r);
+  let html = `<p class="label">${esc(t('Speech'))}</p>`;
+  if (!model) {
+    html += `<p class="hint">${esc(t('Speech is turned into text on this computer, with a Whisper model downloaded once (tens of MB) and kept here. Nothing else is sent anywhere.'))}</p>
+      <div class="row"><select id="sp-size">${(['tiny', 'base', 'small'] as ModelSize[]).map((s) => `<option value="${s}"${s === size ? ' selected' : ''}>Whisper ${s}${s === 'base' ? ' — ' + esc(t('recommended')) : ''}</option>`).join('')}</select>
+      <button type="button" class="btn small" id="sp-download"${busy || other ? ' disabled' : ''}>${esc(t('Download the model'))}</button></div>`;
+  } else {
+    html += `<div class="row"><select id="sp-lang" title="${esc(t('Language spoken'))}">${SPEECH_LANGS.map(([c, n]) => `<option value="${c}"${c === lang ? ' selected' : ''}>${esc(c === 'auto' ? t('Language: detect') : n)}</option>`).join('')}</select>
+      <span class="muted small">${esc(model.label)} · <a href="#" id="sp-forget">${esc(t('remove'))}</a></span></div>
+      <div class="row wrap">
+        ${hasNote ? `<button type="button" class="btn small" id="sp-note"${busy || other ? ' disabled' : ''}>${esc(t('Transcribe the voice note'))}</button>` : ''}
+        ${w ? `<button type="button" class="btn small" id="sp-find"${other ? ' disabled' : ''}>${esc(busy ? t('Cancel') : t('Find speech in the recording'))}</button>` : ''}
+      </div>`;
+  }
+  if (busy) html += `<p class="hint">${esc(busy.status)}</p>`;
+  if (vtext || hasNote) {
+    if (vtext) html += `<p class="label">${esc(t('Voice note, as text'))}</p><textarea id="sp-vtext" rows="2">${esc(vtext)}</textarea>`;
+  }
+  if (spoken.length) {
+    html += `<p class="label">${esc(t('Speech in the recording'))}</p>`;
+    html += spoken
+      .map((n, i) => `<div class="spoken"><span class="muted">${esc(clock(n.start_s))}–${esc(clock(n.end_s))}</span><textarea data-i="${i}" rows="2">${esc(n.text)}</textarea><button type="button" class="btn small ghost" data-del="${i}" title="${esc(t('Remove'))}">×</button></div>`)
+      .join('');
+  }
+  if (vtext || spoken.length) html += `<p class="hint">${esc(t('Added to the notes when exported. You can correct the text.'))}</p>`;
+  box.innerHTML = html;
+
+  const rerender = () => void renderSpeech(r, w);
+  box.querySelector('#sp-size')?.addEventListener('change', (e) => localStorage.setItem(SIZE_KEY, (e.target as HTMLSelectElement).value));
+  box.querySelector('#sp-lang')?.addEventListener('change', (e) => localStorage.setItem(LANG_KEY, (e.target as HTMLSelectElement).value));
+  box.querySelector('#sp-download')?.addEventListener('click', () => void runSpeech(r, w, 'download'));
+  box.querySelector('#sp-forget')?.addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!confirm(t('Remove the speech model from this computer? It can be downloaded again.'))) return;
+    await forgetModel();
+    rerender();
+  });
+  box.querySelector('#sp-note')?.addEventListener('click', () => void runSpeech(r, w, 'note'));
+  box.querySelector('#sp-find')?.addEventListener('click', () => {
+    if (busy) busy.cancel = true;
+    else void runSpeech(r, w, 'find');
+  });
+  box.querySelector('#sp-vtext')?.addEventListener('change', (e) => setVoiceNoteText(r, (e.target as HTMLTextAreaElement).value));
+  box.querySelectorAll<HTMLTextAreaElement>('textarea[data-i]').forEach((ta) =>
+    ta.addEventListener('change', () => {
+      const list = spokenNotes(r).slice();
+      list[+ta.dataset.i!] = { ...list[+ta.dataset.i!], text: ta.value };
+      setSpokenNotes(r, list);
+      if (!ta.value.trim()) rerender();
+    }),
+  );
+  box.querySelectorAll<HTMLButtonElement>('button[data-del]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const list = spokenNotes(r).slice();
+      list.splice(+b.dataset.del!, 1);
+      setSpokenNotes(r, list);
+      rerender();
+    }),
+  );
+}
+
+async function runSpeech(r: FieldRecord, w: WavInfo | null, job: 'download' | 'note' | 'find') {
+  if (speechJob) return;
+  const me = (speechJob = { id: r.id, cancel: false, status: '' });
+  const say = (s: string) => {
+    me.status = s;
+    if (extrasRecord === r) void renderSpeech(r, w);
+  };
+  const lang = localStorage.getItem(LANG_KEY) || 'auto';
+  const nowIso = () => new Date().toISOString();
+  try {
+    if (job === 'download') {
+      const size = (localStorage.getItem(SIZE_KEY) as ModelSize) || 'base';
+      await downloadModel(size, (file, k, n, pct) => say(t('Downloading {file} ({k} of {n}){pct}', { file, k, n, pct: pct === null ? '' : ' ' + pct + ' %' })));
+      say(t('The model is ready.'));
+    } else if (job === 'note') {
+      say(t('Transcribing the voice note…'));
+      const res = await transcribeVoiceNote(r, w, lang);
+      setVoiceNoteText(r, res.text, (await storedModel())?.label ?? 'Whisper', nowIso());
+      say(res.text ? t('Done.') : t('No words were recognised in the voice note.'));
+    } else if (w) {
+      say(t('Listening for speech…'));
+      const notes = await findSpokenNotes(
+        w,
+        lang,
+        (stage, d, n) =>
+          say(stage === 'listening' ? t('Listening for speech… {p} %', { p: Math.round((d / Math.max(1e-9, n)) * 100) }) : t('Transcribing {k} of {n}…', { k: d + 1, n })),
+        () => me.cancel,
+      );
+      setSpokenNotes(r, notes, (await storedModel())?.label ?? 'Whisper', nowIso());
+      say(notes.length ? t('{n} stretch(es) of speech transcribed.', { n: notes.length }) : t('No speech found in the recording.'));
+    }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    me.status = m === 'cancelled' ? t('Cancelled.') : t('Could not finish: {e}', { e: m });
+  }
+  speechJob = null;
+  if (extrasRecord === r) {
+    await renderSpeech(r, w);
+    const box = document.getElementById('extras-speech');
+    if (box && me.status) box.insertAdjacentHTML('beforeend', `<p class="hint">${esc(me.status)}</p>`);
+  }
+}
+
 function renderExtrasText() {
   const a = document.getElementById('open-record-dir');
   if (a) a.textContent = t("Open the record's folder");

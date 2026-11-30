@@ -119,6 +119,14 @@ a { color: var(--accent-hot); }
 .audio-bar.empty .audio-placeholder { display: flex; }
 .audio-bar.empty .audio-side { opacity: 0.55; }
 .extras { margin-top: 12px; }
+.speech { display: grid; gap: 6px; margin: 8px 0; }
+.speech .row.wrap { flex-wrap: wrap; gap: 6px; }
+.speech select { background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 0.8rem; }
+.speech textarea { width: 100%; box-sizing: border-box; resize: vertical; background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 0.85rem; }
+.speech textarea:focus { outline: none; border-color: var(--accent); }
+.speech .spoken { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: start; font-size: 0.8rem; }
+.speech .hint { margin: 0; }
+.small { font-size: 0.78rem; }
 .extras .label { margin: 10px 0 4px; color: var(--muted); font-size: 0.78rem; }
 .extras audio { width: 100%; }
 .extras img.sat { width: 100%; border-radius: 6px; border: 1px solid var(--line); }

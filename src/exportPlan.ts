@@ -5,6 +5,7 @@
 // everything came from. Originals are never changed; the time-zone fix goes into the copy.
 
 import { issueEnglish } from './pairing';
+import { notesWithTranscripts } from './transcripts';
 import type { ByteSpan, Pair } from './types';
 
 export const TOOL = 'Rthoptera File Explorer';
@@ -67,6 +68,9 @@ export function planExport(pairs: Pair[], names: Map<string, string>, opt: Expor
       fr.sound_sample_format = sampleFormat(p.wav.format);
       fr.sound_channels = p.wav.channels || null;
     }
+    // transcribed speech (voice note, speech in the recording) goes into the notes, one line each
+    const notes = notesWithTranscripts(typeof fr.notes === 'string' ? fr.notes : '', fr);
+    if (notes) fr.notes = notes;
     fr.ingest = {
       tool: TOOL,
       version: VERSION,

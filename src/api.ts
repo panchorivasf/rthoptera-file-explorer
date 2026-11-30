@@ -47,6 +47,9 @@ export const wavExcerpt = async (path: string, startS: number, durS: number, cha
 };
 
 export const readFileBase64 = (path: string) => (isDemo() ? Promise.reject(new Error('demo')) : invoke<string>('read_file_base64', { path }));
+// 16 kHz mono 16-bit PCM (base64, no header) of part of a WAV, for finding and transcribing speech
+export const speechExcerpt = (path: string, startS: number, durS: number, channel: number) =>
+  isDemo() ? Promise.reject(new Error('demo')) : invoke<Excerpt>('speech_excerpt', { path, startS, durS, channel });
 // part of a file: an Echo Meter voice note inside its WAV
 export const readRangeBase64 = (path: string, offset: number, len: number) =>
   isDemo() ? Promise.reject(new Error('demo')) : invoke<string>('read_range_base64', { path, offset, len });

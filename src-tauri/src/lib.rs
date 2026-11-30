@@ -186,6 +186,17 @@ fn read_range(path: &str, r: wav::ByteSpan) -> Result<Vec<u8>, String> {
     Ok(b)
 }
 
+/// 16 kHz mono 16-bit PCM of part of a WAV, for finding and transcribing speech.
+#[tauri::command]
+async fn speech_excerpt(path: String, start_s: f64, dur_s: f64, channel: i32) -> Result<Excerpt, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (pcm, start, dur, fdur) = wav::speech_16k(Path::new(&path), start_s, dur_s, channel)?;
+        Ok(Excerpt { b64: B64.encode(pcm), start_s: start, dur_s: dur, file_dur_s: fdur })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Part of a file, for the record panel (an Echo Meter voice note).
 #[tauri::command]
 fn read_range_base64(path: String, offset: u64, len: u64) -> Result<String, String> {
@@ -322,7 +333,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_folder, scan_folder, extract_zips, wav_excerpt, read_file_base64, read_range_base64, export_records])
+        .invoke_handler(tauri::generate_handler![pick_folder, scan_folder, extract_zips, wav_excerpt, read_file_base64, read_range_base64, speech_excerpt, export_records])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

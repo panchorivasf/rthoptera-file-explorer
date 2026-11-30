@@ -9,6 +9,9 @@ export default defineConfig(({ command }) => ({
   // served by the dev server, never copied into the app
   publicDir: command === 'build' ? false : 'public',
 
+  // onnxruntime-web (speech.ts) loads its own .mjs/.wasm by URL: pre-bundling would move them
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

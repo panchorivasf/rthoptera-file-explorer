@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -332,6 +332,41 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   const exp = planExport([{ record: recs[0], wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([['R0', 'X']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
   const sj = JSON.parse(exp[0].jsonText).specimen;
   assert.deepEqual([sj.species, sj.order, sj.family, sj.gbif_key], ['Gryllus bimaculatus', 'Orthoptera', 'Gryllidae', 1713034]);
+}
+
+// --- speech: stretches from the detector, transcripts kept and exported into the notes
+{
+  const { segments } = req('./vadSegments.js');
+  const fr = (sec) => Math.round(sec / 0.032); // frames of 32 ms
+  const probs = new Array(fr(10)).fill(0.02);
+  const on = (a, b, p = 0.9) => { for (let i = fr(a); i < fr(b); i++) probs[i] = p; };
+  on(1, 2.5); // a phrase
+  on(2.7, 3.2); // a short pause (0.2 s) later: the same phrase
+  on(5, 5.1); // a click: too short
+  on(7, 8.5, 0.6); // a quieter phrase
+  const st = segments(probs, 10);
+  assert.equal(st.length, 2, JSON.stringify(st));
+  assert.ok(Math.abs(st[0].t0 - 0.85) < 0.05 && Math.abs(st[0].t1 - 3.35) < 0.05, 'joined across the short pause, padded 0.15 s');
+  assert.ok(st[1].conf < st[0].conf);
+  assert.deepEqual(segments(new Array(300).fill(0.1), 9.6), [], 'no speech');
+
+  const { setVoiceNoteText, setSpokenNotes, spokenNotes, voiceNoteText, transcriptLines, notesWithTranscripts, clock } = req('./transcripts.js');
+  assert.deepEqual([clock(3.2), clock(760), clock(3725)], ['0:03', '12:40', '1:02:05']);
+  const r = parseRecord(rec('CHL_V_20240109_2323', '2024-01-09T23:23:53'));
+  setVoiceNoteText(r, '  Son las 11:24 PM ', 'Whisper base', 'now');
+  setSpokenNotes(r, [{ start_s: 1.1, end_s: 4.9, text: 'Grillo en la pared', lang: 'es' }, { start_s: 70, end_s: 72, text: '  ', lang: null }], 'Whisper base', 'now');
+  assert.equal(voiceNoteText(r), 'Son las 11:24 PM');
+  assert.equal(spokenNotes(r).length, 1, 'an emptied transcript is dropped');
+  assert.deepEqual(r.raw.field_record.transcription, { model: 'Whisper base', transcribed_utc: 'now' });
+  assert.deepEqual(transcriptLines(r.raw.field_record), ['Voice note: Son las 11:24 PM', 'Spoken at 0:01: Grillo en la pared']);
+  assert.equal(notesWithTranscripts('Voice note: Son las 11:24 PM', r.raw.field_record), 'Voice note: Son las 11:24 PM\nSpoken at 0:01: Grillo en la pared', 'a line already there is not added twice');
+  setVoiceNoteText(r, '');
+  assert.equal(r.raw.field_record.voice_note_text, undefined);
+  // exported: the notes carry the transcripts, the record keeps them as data too
+  const ex = planExport([{ record: r, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([[r.id, 'X']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
+  const j = JSON.parse(ex[0].jsonText).field_record;
+  assert.equal(j.notes.split('\n').pop(), 'Spoken at 0:01: Grillo en la pared', j.notes);
+  assert.equal(j.spoken_notes[0].text, 'Grillo en la pared');
 }
 
 console.log('all explorer logic tests passed');
