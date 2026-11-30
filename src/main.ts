@@ -31,7 +31,7 @@ const state = {
   tzGuessH: 0,
   names: new Map<string, string>(),
   selected: null as string | null,
-  filter: 'all' as 'all' | 'issues',
+  filter: 'all' as 'all' | 'issues' | 'voice',
   format: loadFormat(),
 };
 // audio loaded per step, for the spectrogram: 60 s, or fewer seconds at high sample rates so a
@@ -161,10 +161,21 @@ function renderSources() {
   $('sources').innerHTML = line(t('Field:'), state.fieldRoots) + line(t('Audio:'), state.audioRoots);
   const nPaired = state.pairs.filter((p) => p.wav).length;
   const nIssues = state.pairs.filter((p) => p.issues.length).length;
+  const nVoice = state.pairs.filter(hasVoiceNote).length;
   $('summary').textContent = state.pairs.length
     ? t('{n} records · {a} with audio · {i} needing attention', { n: state.pairs.length, a: nPaired, i: nIssues }) +
+      (nVoice ? ' · ' + t('{n} with a voice note', { n: nVoice }) : '') +
       (state.tzGuessH ? ' · ' + t('recorder clock {h} h from the phone', { h: signed(state.tzGuessH) }) : '')
     : '';
+}
+
+// a voice note: Field's own (a file in the record's folder) or one an Echo Meter keeps in the WAV
+const hasVoiceNote = (p: Pair) => !!p.record.voiceNote || !!p.wav?.embeddedNote;
+// the mark in the list: 🎙, or 🎙✓ once the note is transcribed
+function voiceMark(p: Pair): string {
+  if (!hasVoiceNote(p)) return '';
+  const done = !!voiceNoteText(p.record);
+  return ` <span class="voice-mark${done ? ' done' : ''}" title="${esc(done ? t('Voice note, transcribed') : t('Voice note'))}">🎙${done ? '✓' : ''}</span>`;
 }
 
 function badge(p: Pair) {
@@ -174,7 +185,7 @@ function badge(p: Pair) {
 }
 
 function renderList() {
-  const shown = state.pairs.filter((p) => state.filter === 'all' || p.issues.length);
+  const shown = state.pairs.filter((p) => state.filter === 'all' || (state.filter === 'issues' ? p.issues.length : hasVoiceNote(p)));
   $('list').innerHTML = shown
     .map((p) => {
       const r = p.record;
@@ -182,7 +193,7 @@ function renderList() {
         <div class="li-top"><span class="li-time">${esc(wallClock(r.startNaiveMs))}</span>${badge(p)}</div>
         <div class="li-name">${esc(state.names.get(r.id))}</div>
         <div class="li-sub">${esc([r.locality, r.species].filter(Boolean).join(' · '))}</div>
-        <div class="li-sub">${p.wav ? '♪ ' + esc(p.wav.name) : ''}${p.issues.length ? ' <span class="warn">' + esc(p.issues.map(issueText).join('; ')) + '</span>' : ''}</div>
+        <div class="li-sub">${p.wav ? '♪ ' + esc(p.wav.name) : ''}${voiceMark(p)}${p.issues.length ? ' <span class="warn">' + esc(p.issues.map(issueText).join('; ')) + '</span>' : ''}</div>
       </li>`;
     })
     .join('');
@@ -210,7 +221,7 @@ $('sources').addEventListener('click', (e) => {
 });
 document.querySelectorAll<HTMLInputElement>('input[name=filter]').forEach((el) =>
   el.addEventListener('change', () => {
-    state.filter = el.value as 'all' | 'issues';
+    state.filter = el.value as 'all' | 'issues' | 'voice';
     renderList();
   }),
 );
@@ -609,7 +620,10 @@ async function renderSpeech(r: FieldRecord, w: WavInfo | null) {
     if (busy) busy.cancel = true;
     else void runSpeech(r, w, 'find');
   });
-  box.querySelector('#sp-vtext')?.addEventListener('change', (e) => setVoiceNoteText(r, (e.target as HTMLTextAreaElement).value));
+  box.querySelector('#sp-vtext')?.addEventListener('change', (e) => {
+    setVoiceNoteText(r, (e.target as HTMLTextAreaElement).value);
+    renderList();
+  });
   box.querySelectorAll<HTMLTextAreaElement>('textarea[data-i]').forEach((ta) =>
     ta.addEventListener('change', () => {
       const list = spokenNotes(r).slice();
@@ -646,6 +660,7 @@ async function runSpeech(r: FieldRecord, w: WavInfo | null, job: 'download' | 'n
       say(t('Transcribing the voice note…'));
       const res = await transcribeVoiceNote(r, w, lang);
       setVoiceNoteText(r, res.text, (await storedModel())?.label ?? 'Whisper', nowIso());
+      renderList(); // the 🎙 mark becomes 🎙✓
       say(res.text ? t('Done.') : t('No words were recognised in the voice note.'));
     } else if (w) {
       say(t('Listening for speech…'));

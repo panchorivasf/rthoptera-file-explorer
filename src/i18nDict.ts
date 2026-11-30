@@ -231,6 +231,10 @@ const es: D = {
   "Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.": "Grados decimales (como los copia Google Maps) o grados, minutos y segundos.",
   "Remove the position": "Quitar la posición",
   "Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.": "No es una posición: escribe latitud y longitud, p. ej. -33.47643, -70.93716.",
+  "With a voice note": "Con nota de voz",
+  "{n} with a voice note": "{n} con nota de voz",
+  "Voice note, transcribed": "Nota de voz, transcrita",
+  "Voice note": "Nota de voz",
 };
 
 const it: D = {
@@ -461,6 +465,10 @@ const it: D = {
   "Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.": "Gradi decimali (come li copia Google Maps) o gradi, minuti e secondi.",
   "Remove the position": "Rimuovi la posizione",
   "Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.": "Non è una posizione: scrivi latitudine e longitudine, p. es. -33.47643, -70.93716.",
+  "With a voice note": "Con nota vocale",
+  "{n} with a voice note": "{n} con nota vocale",
+  "Voice note, transcribed": "Nota vocale, trascritta",
+  "Voice note": "Nota vocale",
 };
 
 const pt: D = {
@@ -691,6 +699,10 @@ const pt: D = {
   "Decimal degrees (as Google Maps copies them) or degrees, minutes and seconds.": "Graus decimais (como o Google Maps os copia) ou graus, minutos e segundos.",
   "Remove the position": "Remover a posição",
   "Not a position: write latitude and longitude, e.g. -33.47643, -70.93716.": "Não é uma posição: escreva latitude e longitude, p. ex. -33.47643, -70.93716.",
+  "With a voice note": "Com nota de voz",
+  "{n} with a voice note": "{n} com nota de voz",
+  "Voice note, transcribed": "Nota de voz, transcrita",
+  "Voice note": "Nota de voz",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };
