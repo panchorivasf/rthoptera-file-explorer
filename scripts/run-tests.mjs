@@ -581,4 +581,56 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.deepEqual(C.loadCatalogue(store).map((s) => s.id), ['CON-021']);
 }
 
+// --- collection events: individuals collected before they have IDs, grouped by one event (one place)
+{
+  const C = req('./catalogue.js');
+  const { collectionOf } = req('./captivity.js');
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const ev = C.eventsFromCsv('Evento;Localidad;País;Coordenadas;Fecha;Colector\nNAH-01;Nahuelbuta;Chile;"-37.8123, -73.0456";2026-10-02;F. Rivas\nCON-03;Contulmo;Chile;38°00\'35"S 73°13\'46"W;2026-10-03;F. Rivas\n;x;;;;\n');
+  assert.equal(ev.error, null);
+  assert.deepEqual(ev.entries.map((e) => [e.code, e.collection.locality, e.collection.lat]), [['NAH-01', 'Nahuelbuta', -37.8123], ['CON-03', 'Contulmo', ev.entries[1].collection.lat]]);
+  assert.ok(Math.abs(ev.entries[1].collection.lat + 38.00972) < 1e-4);
+  assert.equal(ev.skipped, 1);
+  assert.equal(C.eventsFromCsv('locality\nX\n').error, 'no event code column');
+  assert.equal(C.eventsFromCsv('code,locality\nE1,X\n').entries[0].code, 'E1', 'a plain "code" column in an events file');
+  assert.deepEqual(C.upsertEvents(ev.entries, store), { added: 2, updated: 0 });
+  const events = C.loadEvents(store);
+
+  // a recording with only the event code (no specimen ID yet): it gets the event's site
+  const mk = (name) => { const r = parseRecord(rec(name, '2026-11-28T21:00:00')); r.id = name; C.setSpecimenId(r, ''); return r; };
+  const a = mk('A');
+  C.setCollectionEvent(a, ' nah-01 ');
+  assert.equal(C.collectionEventOf(a), 'nah-01');
+  assert.deepEqual(C.applyCatalogue([a], [], events)[0].filled, ['collection_position', 'collection_locality', 'collection_country', 'collection_date', 'collection_collector']);
+  assert.deepEqual([collectionOf(a).locality, collectionOf(a).lat, collectionOf(a).collector], ['Nahuelbuta', -37.8123, 'F. Rivas']);
+  assert.deepEqual(C.applyCatalogue([a], [], events), [], 'again: nothing');
+  // a specimen that names its event: its recordings get the event code and, through it, the site
+  const sp = C.specimensFromCsv('specimen_id,species,collection_event\nS1,Gryllus sp.,CON-03\n', true).entries;
+  assert.equal(sp[0].event, 'CON-03');
+  const b = mk('B');
+  C.setSpecimenId(b, 'S1');
+  const fb = C.applyCatalogue([b], sp, events)[0].filled;
+  assert.ok(fb.includes('collection_event') && fb.includes('collection_locality'), fb.join());
+  assert.deepEqual([C.collectionEventOf(b), collectionOf(b).locality], ['CON-03', 'Contulmo']);
+  // a site the specimen already has wins over its event's
+  const own = { ...sp[0], id: 'S2', collection: { ...sp[0].collection, locality: 'Own site', lat: -30, lon: -70 } };
+  const c = mk('C');
+  C.setSpecimenId(c, 'S2');
+  C.applyCatalogue([c], [own], events);
+  assert.deepEqual([collectionOf(c).locality, collectionOf(c).lat, collectionOf(c).date], ['Own site', -30, '2026-10-03'], 'the event fills only what the specimen lacks');
+  // a record's site saved as an event
+  const d = mk('D');
+  C.setCollectionEvent(d, 'NEW-1');
+  const { setCollection } = req('./captivity.js');
+  setCollection(d, { locality: 'Cañete', lat: -37.8, lon: -73.4 });
+  assert.deepEqual(C.eventFromRecord(d), { code: 'NEW-1', collection: { ...collectionOf(d) } });
+  assert.equal(C.eventFromRecord(mk('E')), null);
+  C.removeEvent('nah-01', store);
+  assert.deepEqual(C.loadEvents(store).map((e) => e.code), ['CON-03']);
+  // exported with the record
+  const ex = planExport([{ record: b, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([['B', 'B']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
+  assert.equal(JSON.parse(ex[0].jsonText).specimen.collection_event, 'CON-03');
+}
+
 console.log('all explorer logic tests passed');

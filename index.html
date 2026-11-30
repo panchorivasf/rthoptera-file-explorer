@@ -141,6 +141,15 @@
           <p class="hint" data-i18n>Columns, in any order (English, Spanish, Italian or Portuguese names): specimen_id, species, sex, captive, locality, country, latitude, longitude (or coordinates), collection_date, collector.</p>
           <ul class="results" id="spec-results"></ul>
           <div class="spec-table-wrap"><table class="spec-table" id="spec-table"></table></div>
+          <h3 data-i18n>Collection events</h3>
+          <p class="hint" data-i18n>For individuals collected before they have specimen IDs: a code for the collecting event (one place, one date) gives its site, date and collector to every recording, or specimen, with that code.</p>
+          <p class="hint" id="ev-summary"></p>
+          <div class="row wrap">
+            <button type="button" id="ev-import" class="btn" data-i18n>Import collection events (CSV)…</button>
+            <input type="file" id="ev-file" accept=".csv,.txt,text/csv" hidden />
+            <span class="hint" data-i18n>Columns: collection_event (or code), locality, country, latitude, longitude (or coordinates), collection_date, collector.</span>
+          </div>
+          <div class="spec-table-wrap"><table class="spec-table" id="ev-table"></table></div>
           <div class="dialog-actions">
             <button type="button" id="spec-clear" class="btn ghost" data-i18n>Empty the catalogue</button>
             <button type="submit" value="close" class="btn" data-i18n>Close</button>

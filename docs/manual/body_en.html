@@ -143,6 +143,8 @@
 <li>Typing a specimen ID that is in the catalogue fills the record straight away; records opened later are completed when they are loaded. IDs match whatever the case and spacing.</li>
 <li><b>Only empty fields are filled</b>: a species, a date or a site already in a record is never replaced. The dialog lists the catalogue, and a specimen can be removed from it (× ) — the records keep what they were given.</li>
 </ul>
+<h3>Collection events</h3>
+<p>Individuals are often collected before they have specimen IDs. A <b>collection event</b> — a code for one collecting stop: one point on the map, a date, a collector — groups them. In the Captivity box of a record, type the event's code in <b>Collection event</b>: if the event is known, the record gets its site, date and collector; if it is new, enter the site (typed or <b>Pick on the map</b>), date and collector, and press <b>Save as a collection event</b> — the other recordings with that code are completed at once. Events can also be imported from a CSV (<b>Specimens…</b> → <b>Import collection events (CSV)…</b>; columns: the event code, locality, country, latitude and longitude or coordinates, date, collector), and a specimen in the catalogue can name its event (a collection_event column), so it takes the event's site. The code is exported as <code>specimen.collection_event</code>, and Rthoptera Desk shows it in its Collection event column.</p>
 
 <h1 id="c6">6. How records and audio files are paired</h1>
 <h2 id="s6-1">6.1 Pairing order</h2>
