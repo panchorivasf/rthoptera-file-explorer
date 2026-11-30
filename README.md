@@ -42,6 +42,14 @@ them on a map and as spectrograms, and exports them — named the way you choose
 - **Speech to text, on this computer**: Field's voice notes, Echo Meter's, and words spoken into the
   recorder during a take, found and transcribed (Silero VAD + Whisper, the same models as Rthoptera
   Desk; the model is downloaded once). The text is editable and goes into the notes on export.
+- **Recordings in captivity**: the place where a captive animal was recorded and the place where it
+  was collected are kept apart; no outdoor weather or temperature is looked up for it.
+- **Specimen catalogue**: each specimen's species, sex, captivity and collection origin, entered once
+  (or imported from a CSV collection book) and given to every recording with its specimen ID.
+- **Collection events**: one collecting outing — a code (made automatically), start and end, and its
+  points on a satellite map as a transect or an area, with centroid, footprint (Darwin Core
+  footprintWKT) and a saved map image — kept as files in one folder and given to every recording
+  that carries its code.
 - **Exports** one folder per record — `name.json`, `name.wav`, `name.jpg`, `name_note.m4a` —
   with one name built from labels you choose (country code, locality, date, time, temperature,
   species, specimen ID, take number, recorder file name, own text). When the recorder's time
@@ -60,10 +68,10 @@ Installers for **Windows**, **macOS** (Apple Silicon and Intel) and **Linux** ar
 ## Manual
 
 The user manual, in four languages:
-[English](docs/Rthoptera_File_Explorer_User_Manual_v0.4.2.pdf) ·
-[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.4.2.pdf) ·
-[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.4.2.pdf) ·
-[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.4.2.pdf).
+[English](docs/Rthoptera_File_Explorer_User_Manual_v0.5.0.pdf) ·
+[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.5.0.pdf) ·
+[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.5.0.pdf) ·
+[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.5.0.pdf).
 The recommended field-to-Desk workflow is summarised in [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## Build from source

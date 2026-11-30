@@ -9,7 +9,7 @@ import { notesWithTranscripts } from './transcripts';
 import type { ByteSpan, Pair } from './types';
 
 export const TOOL = 'Rthoptera File Explorer';
-export const VERSION = '0.4.2';
+export const VERSION = '0.5.0';
 
 // range: only those bytes of src (an Echo Meter voice note inside the WAV)
 export type ExportFile = { src: string; dstName: string; shiftSecs: number | null; range?: ByteSpan };
