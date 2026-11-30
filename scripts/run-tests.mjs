@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const out = mkdtempSync(join(tmpdir(), 'rfe-test-'));
 execSync(
-  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
+  `npx tsc --ignoreConfig src/records.ts src/pairing.ts src/naming.ts src/exportPlan.ts src/types.ts src/complete.ts src/iso.ts src/guano.ts src/taxonomy.ts src/transcripts.ts src/vadSegments.ts src/position.ts src/speciesMemory.ts src/captivity.ts --outDir "${out}" --module commonjs --target es2020 --strict --skipLibCheck`,
   { stdio: 'inherit' },
 );
 writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
@@ -472,6 +472,64 @@ assert.equal(none.find((i) => i.name === 'USA_Lafayette-IN_20261128_221356').fil
   assert.equal(ids({ includeWithoutAudio: true, includeWithoutSpecies: false, includeWithoutPosition: false }), 'AE');
   const names = new Map(ps.map((p) => [p.record.id, p.record.id]));
   assert.deepEqual(plan(ps, names, { includeWithoutAudio: false, fixTimeZone: true, includeWithoutPosition: false }, 'now').map((i) => i.name), ['A', 'B'], 'the plan makes the same choice');
+}
+
+// --- recorded in captivity: two places kept apart, no outdoor weather or temperature
+{
+  const { isCaptive, setCaptive, collectionOf, setCollection, setCollectionPosition, cleanDate, needsCollectionPlace, completeCollectionPlaces } = req('./captivity.js');
+  const { gapsOf, completeRecords } = req('./complete.js');
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  const r = parseRecord(rec('USA_Lab_20261128_2100', '2026-11-28T21:00:00'));
+  r.tempC = null; r.raw.recording_session.temp_c = null;
+  // looked up online before it was marked captive: outdoor weather and an estimated temperature
+  Object.assign(r.raw.field_record, { weather: 'Clear', cloud_cover_pct: 5, weather_source: 'open-meteo-history', completed_online: { completed_utc: 'x', sources: { weather: 'm', cloud_cover_pct: 'm', temp_c: 'm', locality: 'n' } } });
+  r.tempC = 3.2; r.raw.recording_session.temp_c = 3.2; r.raw.field_record.temperature_source = 'open-meteo-history';
+  assert.equal(isCaptive(r), false);
+  setCaptive(r, true);
+  assert.equal(isCaptive(r), true);
+  assert.equal(r.raw.specimen.degree_of_establishment, 'captive', 'Darwin Core: degreeOfEstablishment');
+  assert.deepEqual([r.raw.field_record.weather, r.raw.field_record.cloud_cover_pct, r.tempC, r.raw.recording_session.temp_c], [undefined, undefined, null, null], 'the outdoor values looked up are taken away');
+  assert.deepEqual(Object.keys(r.raw.field_record.completed_online.sources), ['locality'], 'and their sources; the place stays');
+  const g = gapsOf(r, now);
+  assert.deepEqual([g.weather, g.temperature], [false, false], 'never looked up for a captive record');
+  // a measured temperature is kept when captivity is turned on
+  const m = parseRecord(rec('USA_Lab2_20261128_2100', '2026-11-28T21:00:00'));
+  m.tempC = 18.5; m.raw.recording_session.temp_c = 18.5; m.raw.field_record.temperature_source = 'ble:Govee';
+  setCaptive(m, true);
+  assert.deepEqual([m.tempC, m.raw.recording_session.temp_c, m.raw.field_record.temperature_source], [18.5, 18.5, 'ble:Govee'], 'a measured temperature stays');
+  // the whole completion: no weather request at all for the captive record
+  const urls = [];
+  await completeRecords([r], { place: false, elevation: false, weather: true, temperature: true }, async (u) => { urls.push(u); return {}; }, { nowIso: '2026-11-29T12:00:00Z', placeGapMs: 0 });
+  assert.equal(urls.length, 0);
+  setCaptive(r, false);
+  assert.deepEqual([isCaptive(r), r.raw.specimen.degree_of_establishment], [false, undefined]);
+  setCaptive(r, true);
+
+  // where the specimen was collected
+  assert.equal(needsCollectionPlace(r), false, 'no site yet');
+  setCollectionPosition(r, { lat: -38.0123456, lon: -73.2209999 });
+  setCollection(r, { date: '2026-10-02', collector: ' F. Rivas ' });
+  assert.deepEqual(collectionOf(r), { country: '', countryIso3: null, locality: '', lat: -38.012346, lon: -73.221, date: '2026-10-02', collector: 'F. Rivas' });
+  assert.equal(r.lat, 40.403132, 'the recording site is not touched');
+  assert.equal(needsCollectionPlace(r), true);
+  const calls = [];
+  const out = await completeCollectionPlaces([r], async (u) => { calls.push(u); return { address: { town: 'Contulmo', state: 'Biobío Region', country: 'Chile', country_code: 'cl' } }; }, { gapMs: 0 });
+  assert.ok(calls[0].includes('lat=-38.01235'), 'looked up at the collection site');
+  assert.deepEqual(out[0].filled, ['collection_country', 'collection_locality']);
+  const c = collectionOf(r);
+  assert.deepEqual([c.country, c.countryIso3, c.locality], ['Chile', 'CHL', 'Contulmo, Biobío Region']);
+  assert.equal(r.locality, 'Lafayette, IN', 'the recording place is not touched');
+  // moving the site drops the place name that described the old one
+  setCollectionPosition(r, { lat: -33.4, lon: -70.6 });
+  assert.deepEqual([collectionOf(r).locality, collectionOf(r).country], ['', '']);
+  setCollectionPosition(r, null);
+  assert.equal(r.raw.specimen.collection_latitude, undefined);
+  assert.deepEqual(['2024-01-07', '2024-01', '2024', '', '2024-13', '07/01/2024', '2024-01-32'].map(cleanDate), ['2024-01-07', '2024-01', '2024', '', null, null, null]);
+  // exported in the specimen block
+  setCollection(r, { locality: 'Nahuelbuta', country: 'Chile' });
+  const ex = planExport([{ record: r, wav: null, how: 'none', deltaS: null, tzShiftH: 0, residualS: null, issues: [] }], new Map([[r.id, 'X']]), { includeWithoutAudio: true, fixTimeZone: true }, 'now');
+  const j = JSON.parse(ex[0].jsonText);
+  assert.deepEqual([j.field_record.captive, j.specimen.degree_of_establishment, j.specimen.collection_locality, j.specimen.collector], [true, 'captive', 'Nahuelbuta', 'F. Rivas']);
 }
 
 console.log('all explorer logic tests passed');

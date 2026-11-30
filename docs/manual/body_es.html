@@ -126,6 +126,15 @@
 <p>Un registro sin coordenadas (una grabación hecha antes de que el GPS tuviera señal, un teléfono sin ubicación) muestra en el panel del registro un recuadro <b>Sin posición: añade una</b>. Escribe las coordenadas y pulsa <b>Poner</b> (o Intro) —grados decimales como los copia Google Maps, <code>-33.47643, -70.93716</code>, o grados, minutos y segundos, <code>33°28'35"S 70°56'13"O</code>— o pulsa <b>Elegir en el mapa</b> y haz clic en el lugar (Esc cancela).</p>
 <p>El marcador aparece de inmediato en el mapa y el registro se puede completar (sección 5.4). La posición queda marcada como puesta a mano (<code>position_source</code> = <code>manual</code>), así se distingue de una del GPS; se puede cambiar o quitar, mientras que una posición del GPS nunca se toca.</p>
 
+<h2 id="s5-9">5.9 Grabaciones en cautiverio</h2>
+<p>Los especímenes mantenidos vivos se graban a menudo bajo techo, lejos de donde fueron colectados. Marca <b>Grabado en cautiverio</b> en el panel del registro: el registro mantiene entonces dos lugares separados — <b>dónde se grabó el sonido</b> (su posición, como siempre) y <b>dónde se colectó el espécimen</b>.</p>
+<ul>
+<li>No se busca el tiempo ni la temperatura exterior estimada (describen el exterior del edificio); los que se hubieran buscado antes se quitan. Escribe la <b>temperatura de la sala</b> medida, o graba con un sensor de temperatura junto a la jaula.</li>
+<li><b>Dónde se colectó el espécimen</b>: coordenadas (escritas o elegidas en el mapa), localidad, país, fecha de colecta (<code>2024-01-07</code>, <code>2024-01</code> o <code>2024</code>) y colector. Con <b>Completar datos faltantes…</b> (País y localidad) se busca el nombre del sitio de colecta a partir de sus coordenadas.</li>
+<li>En el mapa, el marcador de un registro en cautiverio es hueco; el resumen los cuenta.</li>
+<li>Se exporta en el registro: <code>field_record.captive</code> = true, <code>specimen.degree_of_establishment</code> = <code>captive</code> (el término de Darwin Core), y <code>specimen.collection_locality</code>, <code>collection_country</code>, <code>collection_latitude</code>, <code>collection_longitude</code>, <code>collection_date</code>, <code>collector</code>.</li>
+</ul>
+
 <h1 id="c6">6. Cómo se emparejan registros y archivos de audio</h1>
 <h2 id="s6-1">6.1 Orden de emparejamiento</h2>
 <ol>

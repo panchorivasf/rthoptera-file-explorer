@@ -54,13 +54,16 @@ export function gapsOf(r: FieldRecord, nowMs = Date.now()): Gaps | null {
   if (r.lat === null || r.lon === null) return null;
   const fr = (r.raw && r.raw.field_record) || {};
   const utc = recordUtcMs(r);
+  const captive = fr.captive === true;
   return {
     elevation: r.elevationM === null,
     place: !r.country || !r.locality || !r.countryIso3,
-    // the weather of a moment: needs the record's time, and that moment must be past
-    weather: empty(fr.cloud_cover_pct) && empty(fr.weather) && utc !== null && utc < nowMs,
-    // a temperature typed or measured (or read from a detector's note) is never replaced
-    temperature: r.tempC === null && utc !== null && utc < nowMs,
+    // the weather of a moment: needs the record's time, and that moment must be past. Never for a
+    // recording made in captivity: the outdoor weather says nothing about a room (captivity.ts)
+    weather: !captive && empty(fr.cloud_cover_pct) && empty(fr.weather) && utc !== null && utc < nowMs,
+    // a temperature typed or measured (or read from a detector's note) is never replaced; indoors
+    // the room temperature must be measured, so none is estimated
+    temperature: !captive && r.tempC === null && utc !== null && utc < nowMs,
   };
 }
 

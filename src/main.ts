@@ -11,6 +11,7 @@ import { recordFromGuano } from './guano';
 import { downloadModel, forgetModel, storedModel, type ModelSize } from './speech';
 import { clock, setSpokenNotes, setVoiceNoteText, spokenNotes, voiceNoteText } from './transcripts';
 import { findSpokenNotes, transcribeVoiceNote } from './voice';
+import { cleanDate, collectionOf, isCaptive, setCaptive, setCollection, setCollectionPosition, completeCollectionPlaces } from './captivity';
 import { clearManualPosition, formatLatLon, isManualPosition, parseLatLon, setPosition } from './position';
 import { forgetSpecies, rememberSpecies, speciesChoices } from './speciesMemory';
 import { applyTaxonomy, completeTaxonomy, gbifUrl, needsTaxonomy, parseMatch, setSpecies, type TaxonMatch } from './taxonomy';
@@ -163,9 +164,11 @@ function renderSources() {
   const nPaired = state.pairs.filter((p) => p.wav).length;
   const nIssues = state.pairs.filter((p) => p.issues.length).length;
   const nVoice = state.pairs.filter(hasVoiceNote).length;
+  const nCaptive = state.pairs.filter((p) => isCaptive(p.record)).length;
   $('summary').textContent = state.pairs.length
     ? t('{n} records · {a} with audio · {i} needing attention', { n: state.pairs.length, a: nPaired, i: nIssues }) +
       (nVoice ? ' · ' + t('{n} with a voice note', { n: nVoice }) : '') +
+      (nCaptive ? ' · ' + t('{n} in captivity', { n: nCaptive }) : '') +
       (state.tzGuessH ? ' · ' + t('recorder clock {h} h from the phone', { h: signed(state.tzGuessH) }) : '')
     : '';
 }
@@ -234,8 +237,8 @@ let dockShown: string | null = null; // the record whose audio is loaded
 
 function select(id: string, pan: boolean) {
   // another record chosen while picking a position: the pick is for the old one, so it stops
-  if (pickingFor && pickingFor !== id) {
-    pickingFor = null;
+  if ((pickingFor && pickingFor !== id) || (collectionPickFor && collectionPickFor !== id)) {
+    pickingFor = collectionPickFor = null;
     map.pick(null);
   }
   state.selected = id;
@@ -275,6 +278,7 @@ function renderDock() {
   $('dock-issues').innerHTML = issues;
   renderSpecies(r);
   renderPosition(r);
+  renderCaptivity(r);
 
   const fr = (r.raw && r.raw.field_record) || {};
   // values filled in by "Complete missing data" are marked as looked up
@@ -368,13 +372,16 @@ function renderPosition(r: FieldRecord) {
 }
 
 function stopPicking() {
-  pickingFor = null;
+  pickingFor = collectionPickFor = null;
   map.pick(null);
   const r = state.selected ? state.pairs.find((p) => p.record.id === state.selected)?.record : null;
-  if (r) renderPosition(r);
+  if (r) {
+    renderPosition(r);
+    renderCaptivity(r);
+  }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && pickingFor) stopPicking();
+  if (e.key === 'Escape' && (pickingFor || collectionPickFor)) stopPicking();
 });
 
 // the map, the list (the "no position" message), the names and the panel follow
@@ -383,6 +390,106 @@ function positionChanged(r: FieldRecord, change: () => unknown) {
   positionNote = null;
   repair(false);
   if (r.lat !== null && r.lon !== null) map.select(r.id, true);
+}
+
+// ---------------------------------------------------------------- recorded in captivity
+// A captive animal recorded indoors, far from where it was collected: the record keeps where the
+// sound was recorded; the specimen gets its collection origin. No outdoor weather or temperature is
+// looked up for it (captivity.ts); the room temperature is typed here.
+let collectionPickFor: string | null = null;
+
+function renderCaptivity(r: FieldRecord) {
+  const box = $('dock-captivity');
+  const on = isCaptive(r);
+  const c = collectionOf(r);
+  const picking = collectionPickFor === r.id;
+  let html = `<label class="check"><input type="checkbox" id="cap-on"${on ? ' checked' : ''} /> ${esc(t('Recorded in captivity (indoors, away from where it was collected)'))}</label>`;
+  if (on) {
+    const coords = c.lat !== null && c.lon !== null ? formatLatLon({ lat: c.lat, lon: c.lon }) : '';
+    html += `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for this record: type the room temperature.'))}</p>
+      <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="cap-temp" type="text" inputmode="decimal" value="${r.tempC === null ? '' : esc(r.tempC)}" placeholder="24.5" /></div>
+      <p class="label">${esc(t('Where the specimen was collected'))}</p>
+      <div class="row"><input id="cap-pos" type="text" spellcheck="false" placeholder="-33.47643, -70.93716" value="${esc(coords)}" />
+        <button type="button" class="btn small" id="cap-pos-set">${esc(t('Set'))}</button>
+        <button type="button" class="btn small${picking ? ' accent' : ''}" id="cap-pos-pick">${esc(picking ? t('Cancel') : t('Pick on the map'))}</button></div>
+      ${picking ? `<p class="taxon">${esc(t('Click the place on the map. Esc cancels.'))}</p>` : ''}
+      <div class="cap-grid">
+        <span class="cap-label">${esc(t('Locality'))}</span><input data-c="locality" type="text" value="${esc(c.locality)}" placeholder="${esc(t('looked up from the coordinates'))}" />
+        <span class="cap-label">${esc(t('Country'))}</span><input data-c="country" type="text" value="${esc(c.country)}" />
+        <span class="cap-label">${esc(t('Collection date'))}</span><input data-c="date" type="text" value="${esc(c.date)}" placeholder="2024-01-07" />
+        <span class="cap-label">${esc(t('Collector'))}</span><input data-c="collector" type="text" value="${esc(c.collector)}" />
+      </div>`;
+  }
+  box.innerHTML = html;
+  const after = () => {
+    renderSources(); // the summary counts captive records
+    map.setPairs(state.pairs, false); // captive pins are drawn hollow
+    map.select(r.id, false);
+  };
+  $('cap-on').addEventListener('change', (e) => {
+    setCaptive(r, (e.target as HTMLInputElement).checked);
+    renderDock();
+    after();
+  });
+  if (!on) return;
+  $('cap-temp').addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement;
+    const v = el.value.trim().replace(',', '.');
+    const n = v === '' ? null : parseFloat(v);
+    if (n !== null && !(isFinite(n) && n > -40 && n < 60)) {
+      el.classList.add('bad');
+      return;
+    }
+    el.classList.remove('bad');
+    const j = r.raw || (r.raw = {});
+    const rs = (j.recording_session = j.recording_session || {});
+    const fr = (j.field_record = j.field_record || {});
+    r.tempC = rs.temp_c = n === null ? null : Math.round(n * 10) / 10;
+    if (n === null) delete fr.temperature_source;
+    else fr.temperature_source = 'manual';
+    renderDock();
+  });
+  const pos = $('cap-pos') as HTMLInputElement;
+  const applyPos = () => {
+    const v = pos.value.trim();
+    const p = v ? parseLatLon(v) : null;
+    if (v && !p) {
+      pos.classList.add('bad');
+      return;
+    }
+    setCollectionPosition(r, p);
+    renderCaptivity(r);
+  };
+  pos.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyPos();
+  });
+  $('cap-pos-set').addEventListener('mousedown', (e) => e.preventDefault()); // keep the typed text
+  $('cap-pos-set').addEventListener('click', applyPos);
+  $('cap-pos-pick').addEventListener('click', () => {
+    if (collectionPickFor === r.id) return stopPicking();
+    pickingFor = null;
+    collectionPickFor = r.id;
+    map.pick((lat, lon) => {
+      collectionPickFor = null;
+      setCollectionPosition(r, { lat, lon });
+      renderCaptivity(r);
+    });
+    renderCaptivity(r);
+  });
+  box.querySelectorAll<HTMLInputElement>('input[data-c]').forEach((el) =>
+    el.addEventListener('change', () => {
+      const k = el.dataset.c as 'locality' | 'country' | 'date' | 'collector';
+      if (k === 'date') {
+        const d = cleanDate(el.value);
+        if (d === null) {
+          el.classList.add('bad');
+          return;
+        }
+        el.classList.remove('bad');
+        setCollection(r, { date: d });
+      } else setCollection(r, { [k]: el.value });
+    }),
+  );
 }
 
 // ---------------------------------------------------------------- species and taxonomy (GBIF)
@@ -857,6 +964,9 @@ const fieldLabel = (f: string) =>
     taxonomy: t('taxonomy (GBIF)'),
     temp_c: t('temperature (estimate)'),
     temperature: t('temperature'),
+    collection_country: t('collection country'),
+    collection_locality: t('collection locality'),
+    collection_place: t('collection site'),
   })[f] ?? f;
 $('complete-go').addEventListener('click', async () => {
   const what = {
@@ -877,6 +987,21 @@ $('complete-go').addEventListener('click', async () => {
       fetchJson,
       { onProgress: (d, n) => (res.innerHTML = `<li>${esc(t('Looking up… {d} of {n} record(s)', { d, n }))}</li>`) },
     );
+    // the place name of where captive specimens were collected, from that spot's coordinates
+    if (what.place) {
+      const cp = await completeCollectionPlaces(
+        state.pairs.map((p) => p.record),
+        fetchJson,
+        { onProgress: (d, n) => (res.innerHTML = `<li>${esc(t('Looking up collection sites… {d} of {n}', { d, n }))}</li>`) },
+      );
+      for (const o of cp) {
+        const prev = out.find((x) => x.id === o.id);
+        if (prev) {
+          prev.filled.push(...o.filled);
+          prev.failed.push(...o.failed);
+        } else out.push(o);
+      }
+    }
     // order and family from the species (GBIF), merged into the same list of results
     if (taxon) {
       const tx = await completeTaxonomy(

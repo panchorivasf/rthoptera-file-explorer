@@ -126,6 +126,15 @@
 <p>Um registro sem coordenadas (uma gravação feita antes de o GPS ter sinal, um celular sem localização) mostra no painel do registro um quadro <b>Sem posição: adicione uma</b>. Digite as coordenadas e clique em <b>Definir</b> (ou Enter) — graus decimais como o Google Maps os copia, <code>-33.47643, -70.93716</code>, ou graus, minutos e segundos, <code>33°28'35"S 70°56'13"O</code> — ou clique em <b>Escolher no mapa</b> e clique no lugar (Esc cancela).</p>
 <p>O marcador aparece na hora no mapa e o registro pode então ser completado (seção 5.4). A posição fica marcada como definida à mão (<code>position_source</code> = <code>manual</code>), assim se distingue de uma do GPS; pode ser alterada ou removida, enquanto uma posição do GPS nunca é tocada.</p>
 
+<h2 id="s5-9">5.9 Gravações em cativeiro</h2>
+<p>Espécimes mantidos vivos costumam ser gravados em ambiente fechado, longe de onde foram coletados. Marque <b>Gravado em cativeiro</b> no painel do registro: o registro passa a manter dois lugares separados — <b>onde o som foi gravado</b> (sua posição, como sempre) e <b>onde o espécime foi coletado</b>.</p>
+<ul>
+<li>Não se buscam o tempo nem a temperatura externa estimada (descrevem o lado de fora do prédio); os que tivessem sido buscados antes são removidos. Digite a <b>temperatura da sala</b> medida, ou grave com um sensor de temperatura junto à gaiola.</li>
+<li><b>Onde o espécime foi coletado</b>: coordenadas (digitadas ou escolhidas no mapa), localidade, país, data de coleta (<code>2024-01-07</code>, <code>2024-01</code> ou <code>2024</code>) e coletor. Com <b>Completar dados faltantes…</b> (País e localidade), o nome do local de coleta é buscado a partir das suas coordenadas.</li>
+<li>No mapa, o marcador de um registro em cativeiro é vazado; o resumo os conta.</li>
+<li>Exportado no registro: <code>field_record.captive</code> = true, <code>specimen.degree_of_establishment</code> = <code>captive</code> (o termo do Darwin Core), e <code>specimen.collection_locality</code>, <code>collection_country</code>, <code>collection_latitude</code>, <code>collection_longitude</code>, <code>collection_date</code>, <code>collector</code>.</li>
+</ul>
+
 <h1 id="c6">6. Como registros e arquivos de áudio são pareados</h1>
 <h2 id="s6-1">6.1 Ordem de pareamento</h2>
 <ol>

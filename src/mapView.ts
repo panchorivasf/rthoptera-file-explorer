@@ -5,6 +5,7 @@
 import L from './leafletGlobal';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
+import { isCaptive } from './captivity';
 import type { Pair } from './types';
 
 export type PinState = 'ok' | 'issue' | 'none';
@@ -16,15 +17,19 @@ export function pinState(p: Pair): PinState {
 
 const COLOR: Record<PinState, string> = { ok: '#7aa882', issue: '#e0a458', none: '#c45c4a' };
 
-// an upright teardrop, its tip exactly on the place (the anchor is the bottom centre)
-function icon(state: PinState, active: boolean): L.DivIcon {
+// an upright teardrop, its tip exactly on the place (the anchor is the bottom centre); hollow for
+// a recording made in captivity (the place is where it was recorded, not where the animal lived)
+function icon(state: PinState, active: boolean, hollow = false): L.DivIcon {
   const [w, h] = active ? [30, 40] : [22, 30];
   return L.divIcon({
     className: active ? 'rf-marker is-active' : 'rf-marker',
     html:
       `<svg viewBox="0 0 24 32" width="${w}" height="${h}" aria-hidden="true">` +
-      `<path class="rf-pin" d="M12 31C12 31 2.5 19.5 2.5 11.5a9.5 9.5 0 0 1 19 0C21.5 19.5 12 31 12 31Z" fill="${COLOR[state]}"/>` +
-      `<circle cx="12" cy="11.5" r="3.6" fill="#0b1410" fill-opacity="0.55"/></svg>`,
+      (hollow
+        ? `<path class="rf-pin hollow" d="M12 31C12 31 2.5 19.5 2.5 11.5a9.5 9.5 0 0 1 19 0C21.5 19.5 12 31 12 31Z" fill="#0b1410" fill-opacity="0.55" style="--c:${COLOR[state]}"/>` +
+          `<circle cx="12" cy="11.5" r="3.6" fill="${COLOR[state]}"/></svg>`
+        : `<path class="rf-pin" d="M12 31C12 31 2.5 19.5 2.5 11.5a9.5 9.5 0 0 1 19 0C21.5 19.5 12 31 12 31Z" fill="${COLOR[state]}"/>` +
+          `<circle cx="12" cy="11.5" r="3.6" fill="#0b1410" fill-opacity="0.55"/></svg>`),
     iconSize: [w, h],
     iconAnchor: [w / 2, h],
   });
@@ -104,7 +109,7 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
       for (const p of pairs) {
         const r = p.record;
         if (r.lat === null || r.lon === null) continue;
-        const m = L.marker([r.lat, r.lon], { icon: icon(pinState(p), p.record.id === active), title: r.name, state: pinState(p) } as L.MarkerOptions);
+        const m = L.marker([r.lat, r.lon], { icon: icon(pinState(p), p.record.id === active, isCaptive(p.record)), title: r.name, state: pinState(p) } as L.MarkerOptions);
         m.on('click', () => onSelect(r.id));
         layer.addLayer(m);
         markers.set(r.id, { m, p });
@@ -120,7 +125,7 @@ export function createMap(el: HTMLElement, onSelect: (id: string) => void): MapC
       for (const key of [prev, id]) {
         const it = key ? markers.get(key) : null;
         if (it) {
-          it.m.setIcon(icon(pinState(it.p), key === active));
+          it.m.setIcon(icon(pinState(it.p), key === active, isCaptive(it.p.record)));
           it.m.setZIndexOffset(key === active ? 1000 : 0);
         }
       }

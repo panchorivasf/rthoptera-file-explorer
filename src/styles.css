@@ -76,6 +76,7 @@ a { color: var(--accent-hot); }
 .rf-marker { background: none; border: none; }
 .rf-marker svg { display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)); }
 .rf-pin { stroke: #0b1410; stroke-width: 1.6; }
+.rf-pin.hollow { stroke: var(--c); stroke-width: 2.4; }
 .rf-marker.is-active .rf-pin { stroke: #f0e0a8; stroke-width: 2.2; }
 /* a group of pins: the count, coloured by the most urgent state inside */
 .rf-cluster { background: none; border: none; }
@@ -87,11 +88,17 @@ a { color: var(--accent-hot); }
 .species-box .label { margin: 0; color: var(--muted); font-size: 0.78rem; }
 .species-box .row input { flex: 1; min-width: 0; background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: inherit; font-style: italic; }
 .species-box .row input:focus { outline: none; border-color: var(--accent); }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); border-radius: 999px; padding: 2px 4px 2px 10px; font: inherit; font-size: 0.8rem; cursor: pointer; }
-.chip:hover { border-color: var(--accent); }
-.chip-x { display: inline-block; width: 16px; text-align: center; border-radius: 50%; color: var(--muted); }
-.chip-x:hover { background: var(--line); color: var(--ink); }
+.species-box .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.captive-box .cap-grid { display: grid; grid-template-columns: 120px 1fr; gap: 5px 8px; align-items: center; }
+.captive-box .cap-label { color: var(--muted); font-size: 0.8rem; }
+.captive-box .row .cap-label { flex: 0 0 auto; }
+.captive-box input[type=text] { flex: 1; min-width: 0; background: var(--bg2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 0.85rem; }
+.captive-box input[type=text]:focus { outline: none; border-color: var(--accent); }
+.captive-box input.bad, .species-box input.bad { border-color: var(--issue); }
+.species-box .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); border-radius: 999px; padding: 2px 4px 2px 10px; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.species-box .chip:hover { border-color: var(--accent); }
+.species-box .chip-x { display: inline-block; width: 16px; text-align: center; border-radius: 50%; color: var(--muted); }
+.species-box .chip-x:hover { background: var(--line); color: var(--ink); }
 .species-box .taxon { margin: 0; font-size: 0.82rem; color: var(--muted); }
 .species-box .taxon b { color: var(--ink); font-weight: 600; }
 .dock-empty { padding: 24px; color: var(--muted); }

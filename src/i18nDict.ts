@@ -242,6 +242,19 @@ const es: D = {
   "Records without audio (metadata only)": "Registros sin audio (solo metadatos)",
   "{k} of {n} record(s) will be exported.": "Se exportarán {k} de {n} registro(s).",
   "{n} record(s) exported to": "{n} registro(s) exportado(s) a",
+  "{n} in captivity": "{n} en cautiverio",
+  "Recorded in captivity (indoors, away from where it was collected)": "Grabado en cautiverio (bajo techo, lejos de donde fue colectado)",
+  "No outdoor weather or temperature is looked up for this record: type the room temperature.": "Para este registro no se busca el tiempo ni la temperatura exteriores: escribe la temperatura de la sala.",
+  "Room temperature (°C)": "Temperatura de la sala (°C)",
+  "Where the specimen was collected": "Dónde se colectó el espécimen",
+  "looked up from the coordinates": "se busca a partir de las coordenadas",
+  "Country": "País",
+  "Collection date": "Fecha de colecta",
+  "Collector": "Colector",
+  "collection country": "país de colecta",
+  "collection locality": "localidad de colecta",
+  "collection site": "sitio de colecta",
+  "Looking up collection sites… {d} of {n}": "Buscando los sitios de colecta… {d} de {n}",
 };
 
 const it: D = {
@@ -483,6 +496,19 @@ const it: D = {
   "Records without audio (metadata only)": "Registrazioni senza audio (solo metadati)",
   "{k} of {n} record(s) will be exported.": "Verranno esportate {k} di {n} registrazione/i.",
   "{n} record(s) exported to": "{n} registrazione/i esportata/e in",
+  "{n} in captivity": "{n} in cattività",
+  "Recorded in captivity (indoors, away from where it was collected)": "Registrato in cattività (al chiuso, lontano da dove è stato raccolto)",
+  "No outdoor weather or temperature is looked up for this record: type the room temperature.": "Per questa registrazione non si cercano il meteo né la temperatura esterni: scrivi la temperatura della stanza.",
+  "Room temperature (°C)": "Temperatura della stanza (°C)",
+  "Where the specimen was collected": "Dove è stato raccolto l'esemplare",
+  "looked up from the coordinates": "cercata dalle coordinate",
+  "Country": "Paese",
+  "Collection date": "Data di raccolta",
+  "Collector": "Raccoglitore",
+  "collection country": "paese di raccolta",
+  "collection locality": "località di raccolta",
+  "collection site": "sito di raccolta",
+  "Looking up collection sites… {d} of {n}": "Ricerca dei siti di raccolta… {d} di {n}",
 };
 
 const pt: D = {
@@ -724,6 +750,19 @@ const pt: D = {
   "Records without audio (metadata only)": "Registros sem áudio (só metadados)",
   "{k} of {n} record(s) will be exported.": "{k} de {n} registro(s) serão exportados.",
   "{n} record(s) exported to": "{n} registro(s) exportado(s) para",
+  "{n} in captivity": "{n} em cativeiro",
+  "Recorded in captivity (indoors, away from where it was collected)": "Gravado em cativeiro (em ambiente fechado, longe de onde foi coletado)",
+  "No outdoor weather or temperature is looked up for this record: type the room temperature.": "Para este registro não se buscam o tempo nem a temperatura externos: digite a temperatura da sala.",
+  "Room temperature (°C)": "Temperatura da sala (°C)",
+  "Where the specimen was collected": "Onde o espécime foi coletado",
+  "looked up from the coordinates": "buscada a partir das coordenadas",
+  "Country": "País",
+  "Collection date": "Data de coleta",
+  "Collector": "Coletor",
+  "collection country": "país de coleta",
+  "collection locality": "localidade de coleta",
+  "collection site": "local de coleta",
+  "Looking up collection sites… {d} of {n}": "Buscando os locais de coleta… {d} de {n}",
 };
 
 export const DICT: Record<string, D> = { es, it, pt };

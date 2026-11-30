@@ -126,6 +126,15 @@
 <p>Una registrazione senza coordinate (registrata prima che il GPS avesse il segnale, un telefono senza posizione) mostra nel pannello un riquadro <b>Nessuna posizione: aggiungine una</b>. Scrivi le coordinate e premi <b>Imposta</b> (o Invio) — gradi decimali come li copia Google Maps, <code>-33.47643, -70.93716</code>, o gradi, minuti e secondi, <code>33°28'35"S 70°56'13"O</code> — oppure premi <b>Scegli sulla mappa</b> e clicca sul luogo (Esc annulla).</p>
 <p>Il segnaposto compare subito sulla mappa e la registrazione può essere completata (sezione 5.4). La posizione è segnata come inserita a mano (<code>position_source</code> = <code>manual</code>), così si distingue da una del GPS; si può cambiare o rimuovere, mentre una posizione del GPS non viene mai toccata.</p>
 
+<h2 id="s5-9">5.9 Registrazioni in cattività</h2>
+<p>Gli esemplari tenuti in vita sono spesso registrati al chiuso, lontano da dove sono stati raccolti. Seleziona <b>Registrato in cattività</b> nel pannello: la registrazione tiene allora separati due luoghi — <b>dove è stato registrato il suono</b> (la sua posizione, come sempre) e <b>dove è stato raccolto l'esemplare</b>.</p>
+<ul>
+<li>Non si cercano il meteo né la temperatura esterna stimata (descrivono l'esterno dell'edificio); quelli cercati prima vengono rimossi. Scrivi la <b>temperatura della stanza</b> misurata, o registra con un sensore di temperatura accanto alla gabbia.</li>
+<li><b>Dove è stato raccolto l'esemplare</b>: coordinate (scritte o scelte sulla mappa), località, paese, data di raccolta (<code>2024-01-07</code>, <code>2024-01</code> o <code>2024</code>) e raccoglitore. Con <b>Completa i dati mancanti…</b> (Paese e località) il nome del sito di raccolta viene cercato dalle sue coordinate.</li>
+<li>Sulla mappa il segnaposto di una registrazione in cattività è vuoto; il riepilogo le conta.</li>
+<li>Esportato nella registrazione: <code>field_record.captive</code> = true, <code>specimen.degree_of_establishment</code> = <code>captive</code> (il termine Darwin Core) e <code>specimen.collection_locality</code>, <code>collection_country</code>, <code>collection_latitude</code>, <code>collection_longitude</code>, <code>collection_date</code>, <code>collector</code>.</li>
+</ul>
+
 <h1 id="c6">6. Come vengono abbinate registrazioni e file audio</h1>
 <h2 id="s6-1">6.1 Ordine di abbinamento</h2>
 <ol>
