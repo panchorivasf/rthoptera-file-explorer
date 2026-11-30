@@ -1,24 +1,30 @@
-## Rthoptera File Explorer 0.4.1
+## Rthoptera File Explorer 0.4.2
 
-**Estimated temperature for records without one.** **Complete missing data…** has a new option:
-the air temperature at the record's date and hour, from Open-Meteo's weather history (the same
-request as the cloud cover and weather). It fills only records with no temperature: one typed,
-measured with a sensor or read from a detector's note is never replaced.
+**A position for records without one.** A record without coordinates — a recording made before the
+GPS had a fix, the first of an Echo Meter night — gets a **No position: add one** box: type the
+coordinates (decimal as Google Maps copies them, or degrees-minutes-seconds) or **Pick on the
+map**. The pin appears at once and the record can be completed online. The position is marked as
+set by hand (`position_source: "manual"`), and can be changed or removed; a GPS position is never
+touched.
 
-It is an **estimate** — the air 2 m above the ground, for a grid cell several kilometres wide, which
-can differ by a few degrees in valleys on clear nights, under canopy or near the ground. It is
-marked `temperature_source: "open-meteo-history"`, so Rthoptera Desk's Temperature source column
-tells it apart from a measured one.
+**Species used before, one click away.** The species already confirmed with GBIF appear as buttons
+under the Species field, the most recently used first: one click gives a record the species with
+its order and family, without asking GBIF again. The list is kept between sessions.
 
-**Fixed**
+**Voice notes at a glance.** Records with a voice note (Rthoptera Field's or an Echo Meter's) are
+marked 🎙 in the list, 🎙✓ once transcribed; the summary counts them, and a new **With a voice
+note** filter lists only them.
 
-- **Check with GBIF** works on the first click right after typing a species (the first click used
-  to save the name but not check it). The same for **Use it** beside a suggestion.
+**Export: choose which records.** The export dialog shows how many records have no species ID, no
+position or no audio, and lets you leave them out — to export only identified, or only
+georeferenced, recordings. When everything is exported, the dialog closes and a short message says
+so, then goes away by itself.
 
 **Also**
 
-- Manual: section 5.4 describes the estimated temperature, in English, Spanish, Italian and
-  Portuguese.
+- The selected record now sits beside the file list, and the map takes the rest of the window.
+- Manual: new section 5.8 and updates to chapters 4, 5.6 and 10, with new screenshots, in English,
+  Spanish, Italian and Portuguese.
 
 **Downloads**
 

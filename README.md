@@ -60,10 +60,10 @@ Installers for **Windows**, **macOS** (Apple Silicon and Intel) and **Linux** ar
 ## Manual
 
 The user manual, in four languages:
-[English](docs/Rthoptera_File_Explorer_User_Manual_v0.4.1.pdf) ·
-[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.4.1.pdf) ·
-[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.4.1.pdf) ·
-[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.4.1.pdf).
+[English](docs/Rthoptera_File_Explorer_User_Manual_v0.4.2.pdf) ·
+[Español](docs/Rthoptera_File_Explorer_Manual_de_Usuario_v0.4.2.pdf) ·
+[Italiano](docs/Rthoptera_File_Explorer_Manuale_Utente_v0.4.2.pdf) ·
+[Português](docs/Rthoptera_File_Explorer_Manual_do_Usuario_v0.4.2.pdf).
 The recommended field-to-Desk workflow is summarised in [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## Build from source
