@@ -2,6 +2,7 @@
 // answered from the sample session prepared in public/demo (scripts/make-demo.mjs) — used for the
 // manual's screenshots and to try the interface without the desktop app. Nothing is written.
 import { invoke } from '@tauri-apps/api/core';
+import { confirm as tauriConfirm } from '@tauri-apps/plugin-dialog';
 import type { ExportItem } from './exportPlan';
 import type { ScanResult } from './types';
 
@@ -10,6 +11,20 @@ export function isTauri(): boolean {
 }
 
 export const isDemo = (): boolean => !isTauri() && new URLSearchParams(location.search).has('demo');
+
+/**
+ * A yes/no question that WAITS for the answer. In the desktop app the webview's own confirm() does
+ * not wait (it returns at once, before the user has chosen), so whatever it guards would happen
+ * even on Cancel: always ask through here, with await. The browser's confirm() in the demo.
+ */
+export async function ask(message: string): Promise<boolean> {
+  if (!isTauri()) return window.confirm(message);
+  try {
+    return await tauriConfirm(message, { title: 'Rthoptera File Explorer', kind: 'warning' });
+  } catch {
+    return false; // no answer: do nothing
+  }
+}
 
 const bytesToB64 = (b: ArrayBuffer) => {
   const u = new Uint8Array(b);

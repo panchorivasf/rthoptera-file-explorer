@@ -5,7 +5,7 @@
 // recordings linked to it. Its map view can be saved as a picture next to it.
 
 import L from './leafletGlobal';
-import { deleteEventFile, listEventFiles, pickFolder, readFileBase64, scanFolder, textToB64, writeEventFile } from './api';
+import { ask, deleteEventFile, listEventFiles, pickFolder, readFileBase64, scanFolder, textToB64, writeEventFile } from './api';
 import { eventsFromCsv } from './catalogue';
 import { placeFromNominatim, placeUrl } from './complete';
 import { shape, type Kind, type Pt } from './eventGeo';
@@ -262,8 +262,8 @@ export function createEventsManager(h: ManagerHooks) {
       e.points.pop();
       changedPoints();
     });
-    $('ev-clear').addEventListener('click', () => {
-      if (e.points.length > 2 && !confirm(t('Remove all {n} points?', { n: e.points.length }))) return;
+    $('ev-clear').addEventListener('click', async () => {
+      if (e.points.length > 2 && !(await ask(t('Remove all {n} points?', { n: e.points.length })))) return;
       e.points = [];
       changedPoints();
     });
@@ -449,7 +449,7 @@ export function createEventsManager(h: ManagerHooks) {
   async function remove() {
     if (!cur || !curOld) return;
     const n = h.linkedCount(curOld);
-    if (!confirm(t('Delete the collection event {code}?', { code: curOld }) + (n ? ' ' + t('{n} recording(s) opened carry its code; they keep what they were given.', { n }) : ''))) return;
+    if (!(await ask(t('Delete the collection event {code}?', { code: curOld }) + (n ? ' ' + t('{n} recording(s) opened carry its code; they keep what they were given.', { n }) : '')))) return;
     const folder = eventsFolder();
     await deleteEventFile(folder, fileBase(curOld) + '.json');
     if (cur.mapImage) await deleteEventFile(folder, cur.mapImage);
@@ -483,7 +483,7 @@ export function createEventsManager(h: ManagerHooks) {
   }
 
   async function open(code: string | null, fresh?: Partial<EventFile>) {
-    if (cur && dirty && !confirm(t('The changes to {code} are not saved. Leave them?', { code: cur.code || t('the new event') }))) return;
+    if (cur && dirty && !(await ask(t('The changes to {code} are not saved. Leave them?', { code: cur.code || t('the new event') })))) return;
     adding = false;
     imageUrl = null;
     dirty = false;
@@ -563,13 +563,16 @@ export function createEventsManager(h: ManagerHooks) {
     setMsg(t('{f}: {a} collection event(s) added, {u} updated.', { f: f.name, a: added, u: updated }));
     render();
   });
-  $('ev-close').addEventListener('click', () => {
-    if (cur && dirty && !confirm(t('The changes to {code} are not saved. Leave them?', { code: cur.code || t('the new event') }))) return;
+  // closing (the button, or Esc): unsaved changes are asked about first, and the answer awaited
+  async function close() {
+    if (cur && dirty && !(await ask(t('The changes to {code} are not saved. Leave them?', { code: cur.code || t('the new event') })))) return;
     adding = false;
     dlg.close();
-  });
+  }
+  $('ev-close').addEventListener('click', () => void close());
   dlg.addEventListener('cancel', (e) => {
-    if (cur && dirty && !confirm(t('The changes to {code} are not saved. Leave them?', { code: cur.code || t('the new event') }))) e.preventDefault();
+    e.preventDefault(); // Esc: decided by close(), after the answer
+    void close();
   });
 
   return {

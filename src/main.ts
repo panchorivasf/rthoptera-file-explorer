@@ -1,6 +1,6 @@
 import 'leaflet/dist/leaflet.css';
 import { openPath } from '@tauri-apps/plugin-opener';
-import { exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, readRangeBase64, scanFolder, wavExcerpt } from './api';
+import { ask, exportRecords, extractZips, isDemo, isTauri, pickFolder, readFileBase64, readRangeBase64, scanFolder, wavExcerpt } from './api';
 import { completeRecords, gapsOf } from './complete';
 import { planExport, exportable, hasPosition, hasSpecies } from './exportPlan';
 import { LANGS, Lang, applyTranslations, getLang, onLanguageChange, setLanguage, t } from './i18n';
@@ -107,7 +107,7 @@ async function addFolder(kind: 'field' | 'audio') {
   let scan = await scanFolder(path);
   // Field shares each record as a .zip: offer to unpack those not unpacked yet
   const packed = scan.zips.filter((z) => !scan.records.some((r) => r.dir === z.replace(/\.zip$/i, '')));
-  if (packed.length && confirm(t('{n} .zip file(s) found (Rthoptera Field shares records as zips). Unpack them into folders next to them? The zips are kept.', { n: packed.length }))) {
+  if (packed.length && (await ask(t('{n} .zip file(s) found (Rthoptera Field shares records as zips). Unpack them into folders next to them? The zips are kept.', { n: packed.length })))) {
     status('Unpacking {n} zip file(s)…', { n: packed.length });
     await extractZips(packed);
     scan = await scanFolder(path);
@@ -679,8 +679,8 @@ $('spec-table').addEventListener('click', (e) => {
   renderSpecimensDialog();
   renderDock();
 });
-$('spec-clear').addEventListener('click', () => {
-  if (!catalogue.length || !confirm(t('Remove all {n} specimen(s) from the catalogue? The records keep what they were given.', { n: catalogue.length }))) return;
+$('spec-clear').addEventListener('click', async () => {
+  if (!catalogue.length || !(await ask(t('Remove all {n} specimen(s) from the catalogue? The records keep what they were given.', { n: catalogue.length })))) return;
   saveCatalogue([]);
   renderSpecimensDialog();
   renderDock();
@@ -927,7 +927,7 @@ async function renderSpeech(r: FieldRecord, w: WavInfo | null) {
   box.querySelector('#sp-download')?.addEventListener('click', () => void runSpeech(r, w, 'download'));
   box.querySelector('#sp-forget')?.addEventListener('click', async (e) => {
     e.preventDefault();
-    if (!confirm(t('Remove the speech model from this computer? It can be downloaded again.'))) return;
+    if (!(await ask(t('Remove the speech model from this computer? It can be downloaded again.')))) return;
     await forgetModel();
     rerender();
   });
