@@ -28,7 +28,7 @@
 <p>The interface is available in English, Spanish, Italian and Portuguese: choose the language with the 🌐 selector at the top right. The choice is remembered. Whatever the language, the files the application writes (JSON fields and their values) are always in English, so they read the same everywhere — as in Rthoptera Desk.</p>
 
 <h1 id="c2">2. Installation</h1>
-<p>On Windows, run the installer <code>Rthoptera File Explorer_0.5.3_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles and for <b>Complete missing data</b> (section 5.4).</p>
+<p>On Windows, run the installer <code>Rthoptera File Explorer_0.5.4_x64-setup.exe</code> (or the <code>.msi</code>). The application needs no internet connection, except for the map tiles and for <b>Complete missing data</b> (section 5.4).</p>
 <p>To run it from the source code: install Node.js 20 or newer, Rust and the Tauri 2 prerequisites; then, in the project folder, <code>npm install</code> and <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Trying it without your data.</b> The project includes a sample session (<code>node scripts/make-sample.mjs</code> writes <code>sample/field</code> and <code>sample/card</code>): open the first with <b>Open Field folder</b> and add the second with <b>Add recorder audio</b>.</div>
 
@@ -80,7 +80,7 @@
 <tr><td>Cloud cover and weather at the record's date and hour</td><td>Open-Meteo, weather history</td><td><code>cloud_cover_pct</code>, <code>weather</code>, with <code>weather_source</code> = <code>open-meteo-history</code></td></tr>
 <tr><td>Air temperature at the record's date and hour, for records without one</td><td>Open-Meteo, weather history (temperature at 2 m)</td><td><code>temp_c</code>, with <code>temperature_source</code> = <code>open-meteo-history</code></td></tr>
 </table>
-<div class="warn">A looked-up temperature is an <b>estimate</b>: the air 2 m above the ground, for a grid cell several kilometres wide. In valleys on clear nights, under canopy or near the ground it can differ by a few degrees from what a thermometer at the singing insect reads. Its source tells it apart in Rthoptera Desk (Temperature source column), and a temperature typed, measured or read from a detector's note is never replaced.</div>
+<div class="warn">A looked-up temperature is an <b>estimate</b>: the air 2 m above the ground, for a grid cell several kilometres wide. In valleys on clear nights, under canopy or near the ground it can differ by a few degrees from what a thermometer at the singing insect reads. Its source tells it apart in Rthoptera Desk (Temperature source column), and a temperature typed, measured or read from a detector's note is never replaced. Any record's panel has a <b>Air temperature (°C)</b> field: type the measured temperature there to replace an estimate, or to give one to a record whose note was not read.</div>
 <ul>
 <li><b>Only empty fields are filled.</b> What was typed or measured in the field is never replaced.</li>
 <li><b>Originals are not changed.</b> The values go into the records held by the application, and from there into the exported copies. They are kept until <b>Clear</b> or until the application is closed, so complete and export in the same session.</li>

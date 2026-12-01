@@ -1,12 +1,11 @@
-## Rthoptera File Explorer 0.5.3
+## Rthoptera File Explorer 0.5.4
 
-**Captivity for several recordings at once.** With several recordings chosen in the list
-(Ctrl/⌘-click, Shift-click, Ctrl+A), the panel now has **Recorded in captivity** too: it marks
-them all, or none (when only some are, it shows how many). Once they all are, a **room
-temperature** typed there goes to every one of them.
-
-Where each specimen was collected is still set in its own record's panel, or by a collection
-event (**Link them all**).
+**Type the temperature of any record.** The temperature field is no longer only for recordings
+made in captivity: every record's panel has **Air temperature (°C)**, and the panel for several
+recordings sets one temperature for all of them. A typed temperature replaces an estimate looked
+up online (its "looked up" mark goes away), and **Complete missing data** never overwrites it.
+Use it when the temperature written in a detector's note (e.g. a Wildlife Acoustics note) was not
+read, or to correct an Open-Meteo estimate with the measured value.
 
 **Downloads**
 

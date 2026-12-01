@@ -28,7 +28,7 @@
 <p>L'interfaccia è disponibile in inglese, spagnolo, italiano e portoghese: scegli la lingua con il selettore 🌐 in alto a destra. La scelta viene ricordata. Qualunque sia la lingua, i file scritti dall'applicazione (campi del JSON e i loro valori) sono sempre in inglese, così si leggono allo stesso modo ovunque, come in Rthoptera Desk.</p>
 
 <h1 id="c2">2. Installazione</h1>
-<p>Su Windows, esegui il programma di installazione <code>Rthoptera File Explorer_0.5.3_x64-setup.exe</code> (oppure il <code>.msi</code>). L'applicazione non richiede una connessione a internet, tranne che per le tessere della mappa e per <b>Completa i dati mancanti</b> (sezione 5.4).</p>
+<p>Su Windows, esegui il programma di installazione <code>Rthoptera File Explorer_0.5.4_x64-setup.exe</code> (oppure il <code>.msi</code>). L'applicazione non richiede una connessione a internet, tranne che per le tessere della mappa e per <b>Completa i dati mancanti</b> (sezione 5.4).</p>
 <p>Per eseguirla dal codice sorgente: installa Node.js 20 o successivo, Rust e i prerequisiti di Tauri 2; poi, nella cartella del progetto, <code>npm install</code> e <code>npm run tauri dev</code>.</p>
 <div class="note"><b>Provarla senza i tuoi dati.</b> Il progetto include una sessione di esempio (<code>node scripts/make-sample.mjs</code> scrive <code>sample/field</code> e <code>sample/card</code>): apri la prima con <b>Apri cartella di Field</b> e aggiungi la seconda con <b>Aggiungi audio del registratore</b>.</div>
 
@@ -80,7 +80,7 @@
 <tr><td>Copertura nuvolosa e meteo alla data e all'ora del record</td><td>Open-Meteo, storico meteo</td><td><code>cloud_cover_pct</code>, <code>weather</code>, con <code>weather_source</code> = <code>open-meteo-history</code></td></tr>
 <tr><td>Temperatura dell'aria alla data e all'ora della registrazione, per quelle che non ce l'hanno</td><td>Open-Meteo, storico meteo (temperatura a 2 m)</td><td><code>temp_c</code>, con <code>temperature_source</code> = <code>open-meteo-history</code></td></tr>
 </table>
-<div class="warn">Una temperatura cercata è una <b>stima</b>: l'aria a 2 m dal suolo, per una cella di alcuni chilometri. Nelle valli nelle notti serene, sotto la chioma o vicino al suolo può differire di qualche grado da ciò che segnerebbe un termometro accanto all'insetto che canta. La sua origine la distingue in Rthoptera Desk (colonna Temperature source), e una temperatura scritta, misurata o letta dalla nota di un detector non viene mai sostituita.</div>
+<div class="warn">Una temperatura cercata è una <b>stima</b>: l'aria a 2 m dal suolo, per una cella di alcuni chilometri. Nelle valli nelle notti serene, sotto la chioma o vicino al suolo può differire di qualche grado da ciò che segnerebbe un termometro accanto all'insetto che canta. La sua origine la distingue in Rthoptera Desk (colonna Temperature source), e una temperatura scritta, misurata o letta dalla nota di un detector non viene mai sostituita. Il pannello di ogni registrazione ha il campo <b>Temperatura dell'aria (°C)</b>: scrivi lì la temperatura misurata per sostituire una stima, o per darla a una registrazione la cui nota non è stata letta.</div>
 <ul>
 <li><b>Si compilano solo i campi vuoti.</b> Ciò che è stato scritto o misurato sul campo non viene mai sostituito.</li>
 <li><b>Gli originali non vengono modificati.</b> I valori vanno nei record tenuti dall'applicazione e da lì nelle copie esportate. Restano fino a <b>Svuota</b> o alla chiusura dell'applicazione: completa ed esporta nella stessa sessione.</li>

@@ -476,7 +476,8 @@ function positionChanged(r: FieldRecord, change: () => unknown) {
 let collectionPickFor: string | null = null;
 let eventNote: { id: string; text: string } | null = null;
 
-/** The room temperature, typed (null removes it). */
+/** The temperature (room or outdoor), typed (null removes it). A typed value replaces an estimate
+ *  looked up online, and "Complete missing data" never overwrites it. */
 function setRoomTemp(r: FieldRecord, n: number | null) {
   const j = r.raw || (r.raw = {});
   const rs = (j.recording_session = j.recording_session || {});
@@ -484,6 +485,14 @@ function setRoomTemp(r: FieldRecord, n: number | null) {
   r.tempC = rs.temp_c = n === null ? null : Math.round(n * 10) / 10;
   if (n === null) delete fr.temperature_source;
   else fr.temperature_source = 'manual';
+  // no longer the Open-Meteo estimate: drop its "looked up" mark
+  const src = fr.completed_online && fr.completed_online.sources;
+  if (src) delete src.temp_c;
+}
+
+/** The temperature row: the room temperature for a captive record, the air temperature otherwise. */
+function tempRow(id: string, captive: boolean, value: string, placeholder: string) {
+  return `<div class="row"><span class="cap-label">${esc(captive ? t('Room temperature (°C)') : t('Air temperature (°C)'))}</span><input id="${id}" type="text" inputmode="decimal" value="${value}" placeholder="${placeholder}" /></div>`;
 }
 
 /** A typed temperature: a number (°C), null for an empty field, undefined when not one. */
@@ -504,11 +513,13 @@ function renderCaptivity(r: FieldRecord) {
       ${eventsDatalist('dl-events')}
       ${eventNote && eventNote.id === r.id ? `<p class="taxon">${esc(eventNote.text)}</p>` : ''}
       <label class="check"><input type="checkbox" id="cap-on"${on ? ' checked' : ''} /> ${esc(t('Recorded in captivity (indoors, away from where it was collected)'))}</label>`;
+  const estimated = !on && r.tempC !== null && (r.raw?.field_record?.temperature_source === 'open-meteo-history');
+  if (on) html += `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for this record: type the room temperature.'))}</p>`;
+  html += tempRow('cap-temp', on, r.tempC === null ? '' : esc(r.tempC), on ? '24.5' : '18.5');
+  if (estimated) html += `<p class="taxon">${esc(t('An estimate looked up online; type the measured temperature to replace it.'))}</p>`;
   if (on) {
     const coords = c.lat !== null && c.lon !== null ? formatLatLon({ lat: c.lat, lon: c.lon }) : '';
-    html += `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for this record: type the room temperature.'))}</p>
-      <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="cap-temp" type="text" inputmode="decimal" value="${r.tempC === null ? '' : esc(r.tempC)}" placeholder="24.5" /></div>
-      <p class="label">${esc(t('Where the specimen was collected'))}</p>
+    html += `<p class="label">${esc(t('Where the specimen was collected'))}</p>
       <div class="row"><input id="cap-pos" type="text" spellcheck="false" placeholder="-33.47643, -70.93716" value="${esc(coords)}" />
         <button type="button" class="btn small" id="cap-pos-set">${esc(t('Set'))}</button>
         <button type="button" class="btn small${picking ? ' accent' : ''}" id="cap-pos-pick">${esc(picking ? t('Cancel') : t('Pick on the map'))}</button></div>
@@ -532,15 +543,18 @@ function renderCaptivity(r: FieldRecord) {
     after();
   });
   wireEventRow(r);
-  if (!on) return;
-  $('cap-temp').addEventListener('change', (e) => {
-    const el = e.target as HTMLInputElement;
-    const n = typedTemp(el.value);
-    if (n === undefined) return void el.classList.add('bad');
-    el.classList.remove('bad');
+  const tIn = $('cap-temp') as HTMLInputElement;
+  tIn.addEventListener('change', () => {
+    const n = typedTemp(tIn.value);
+    if (n === undefined) return void tIn.classList.add('bad');
+    tIn.classList.remove('bad');
     setRoomTemp(r, n);
     renderDock();
   });
+  tIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') tIn.blur();
+  });
+  if (!on) return;
   const pos = $('cap-pos') as HTMLInputElement;
   const applyPos = () => {
     const v = pos.value.trim();
@@ -651,11 +665,11 @@ function renderGroup() {
       ${nCap && nCap < rs.length ? `<p class="taxon">${esc(t('{k} of the {n} in captivity; check the box for all of them.', { k: nCap, n: rs.length }))}</p>` : ''}
       ${
         nCap === rs.length
-          ? `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for these recordings: type the room temperature.'))}</p>
-      <div class="row"><span class="cap-label">${esc(t('Room temperature (°C)'))}</span><input id="grp-temp" type="text" inputmode="decimal" value="${temps.size === 1 && [...temps][0] !== null ? esc([...temps][0]) : ''}" placeholder="${temps.size > 1 ? esc(t('several')) : '24.5'}" /></div>
-      <p class="taxon">${esc(t("Where each specimen was collected is set in its own record's panel, or by a collection event."))}</p>`
+          ? `<p class="taxon">${esc(t('No outdoor weather or temperature is looked up for these recordings: type the room temperature.'))}</p>`
           : ''
       }
+      ${tempRow('grp-temp', nCap === rs.length, temps.size === 1 && [...temps][0] !== null ? esc([...temps][0]) : '', temps.size > 1 ? esc(t('several')) : nCap === rs.length ? '24.5' : '18.5')}
+      ${nCap === rs.length ? `<p class="taxon">${esc(t("Where each specimen was collected is set in its own record's panel, or by a collection event."))}</p>` : ''}
     </div>`;
   const cap = $('grp-captive') as HTMLInputElement;
   cap.indeterminate = nCap > 0 && nCap < rs.length;
